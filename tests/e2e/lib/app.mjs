@@ -278,11 +278,38 @@ export async function launchApp({ files = [], env = {}, profile, settings, waitF
     },
 
     /** A real key press, e.g. "Ctrl+O". */
-    async key(combo) {
+    async key(combo, { commands = [] } = {}) {
       const k = parseKeyCombo(combo);
       await cdp.send("Page.bringToFront").catch(() => {});
-      await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...k, commands: [] });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...k, commands });
       await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...k });
+    },
+
+    /** A mouse click at page coordinates, optionally with modifiers (Ctrl = 2, Shift = 8). */
+    async clickAt(x, y, { modifiers = 0 } = {}) {
+      await app.focusWindow();
+      const base = { x, y, button: "left", clickCount: 1, modifiers };
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, modifiers });
+      await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...base });
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...base });
+    },
+
+    /** Moves the mouse (hover), optionally with modifiers held. */
+    async moveTo(x, y, { modifiers = 0 } = {}) {
+      await app.focusWindow();
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, modifiers });
+    },
+
+    /** A real mouse drag between two page points (text selection). */
+    async dragPoints(x0, y0, x1, y1) {
+      await app.focusWindow();
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x0, y: y0 });
+      await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: x0, y: y0, button: "left", clickCount: 1 });
+      const steps = 10;
+      for (let i = 1; i <= steps; i++) {
+        await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x0 + ((x1 - x0) * i) / steps, y: y0 + ((y1 - y0) * i) / steps, button: "left", buttons: 1 });
+      }
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: x1, y: y1, button: "left", clickCount: 1 });
     },
 
     /** The first mouse press into a window that has no focus only focuses it

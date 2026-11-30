@@ -5,6 +5,7 @@
 import { EditorView } from "@codemirror/view";
 import { createEditorState, createEditorView, type EditorOptions } from "../editor/createEditor";
 import type { Host } from "../host/host";
+import { ctrlClickLinks } from "../editor/linkClick";
 import { RenderedView } from "../render/view";
 import { Doc, detectLineSeparator, type LineSeparator, type Mode } from "./doc";
 import {
@@ -43,6 +44,10 @@ export interface WorkspaceDeps {
   editorOptions?: () => EditorOptions;
   /** The mode new tabs open in (the `defaultMode` setting). */
   defaultMode?: () => Mode;
+  /** Called for every new tab, after its views exist: gives the rendered view its interactive side (S05). */
+  attachRendered?(doc: Doc): void;
+  /** A link was Ctrl+clicked in the source editor of this tab. */
+  followLink?(doc: Doc, href: string): void;
   /** Test hooks: bypass the native dialogs. */
   overrides?: { nextPickPath: string[] | null; nextSavePath: string | null };
 }
@@ -109,10 +114,12 @@ export class Workspace {
     return [
       EditorView.updateListener.of((u) => {
         if (!u.docChanged) return;
+        doc.tasks.map(u.changes);
         doc.rendered.notify(u.changes);
         this.scheduleDraft(doc);
         this.emit();
       }),
+      ctrlClickLinks((href) => this.d.followLink?.(doc, href)),
     ];
   }
 
@@ -120,6 +127,7 @@ export class Workspace {
     doc.rendered = new RenderedView(() => doc.view.state);
     doc.mode = this.d.defaultMode?.() ?? "rendered";
     doc.view = createEditorView(createEditorState(text, doc.lineSeparator, this.extensionsFor(doc), this.d.editorOptions?.()));
+    this.d.attachRendered?.(doc);
   }
 
   // ------------------------------------------------------------------ drafts
@@ -390,6 +398,7 @@ export class Workspace {
     const oldKey = this.keyOf(doc);
     doc.path = path;
     doc.savedDoc = snapshot;
+    doc.tasks.clear();
     doc.mtime = mtime;
     this.dropDraft(doc, oldKey);
     this.dropDraft(doc);

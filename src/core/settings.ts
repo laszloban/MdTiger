@@ -19,6 +19,8 @@ export interface Settings {
   "split.ratio": number;
   /** Line numbers in the source editor (read when a document is opened). */
   "editor.lineNumbers": boolean;
+  /** Wrap long lines in code blocks of the rendered view instead of scrolling them (FR-CODE-05). */
+  "code.wrap": boolean;
   /** Experimental live preview in the source editor (needs a reload; no UI). */
   "experimental.livePreview": boolean;
 }
@@ -30,6 +32,7 @@ export const DEFAULTS: Readonly<Settings> = {
   defaultMode: "rendered",
   "split.ratio": 0.5,
   "editor.lineNumbers": false,
+  "code.wrap": false,
   "experimental.livePreview": false,
 };
 

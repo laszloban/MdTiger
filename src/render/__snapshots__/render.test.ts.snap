@@ -5,42 +5,42 @@ exports[`snapshots > showcase.md 1`] = `
 tags: [spike, test]</code></pre></details><h1 data-from="59" data-to="83" id="mdtiger-spike-showcase">MdTiger spike showcase</h1><p data-from="85" data-to="258">This document exercises the spike checks. Headings below are written the way
 AI tools often write them, some already numbered: the outline must show them
 exactly as written.</p><h2 data-from="260" data-to="282" id="1-code-blocks-s2">1. Code blocks (S2)</h2><p data-from="284" data-to="425">Select from <strong>this paragraph</strong> into the code block below, then copy and paste
-into Word or Outlook: the code part must arrive without colors.</p><pre data-from="427" data-to="677" data-lang="powershell"><code># Find large log files
+into Word or Outlook: the code part must arrive without colors.</p><div class="code-block" data-from="427" data-to="677" data-lang="powershell"><pre><code># Find large log files
 Get-ChildItem -Path C:\\Logs -Recurse -Filter *.log |
     Where-Object Length -gt 10MB |
     Sort-Object Length -Descending |
-    Select-Object FullName, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }</code></pre><pre data-from="679" data-to="901" data-lang="csharp"><code>public sealed record Heading(int Level, string Text, int From)
+    Select-Object FullName, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }</code></pre></div><div class="code-block" data-from="679" data-to="901" data-lang="csharp"><pre><code>public sealed record Heading(int Level, string Text, int From)
 {
     public static Heading Parse(string line, int from) =&gt;
         new(line.TakeWhile(c =&gt; c == '#').Count(), line.TrimStart('#', ' '), from);
-}</code></pre><pre data-from="903" data-to="1001" data-lang="json"><code>{ "name": "MdTiger", "startupTargetMs": { "warm": 1000, "cold": 2000 }, "tabs": true }</code></pre><pre data-from="1003" data-to="1078"><code>A block with no language tag.
-    Indentation must survive copying.</code></pre><p data-from="1080" data-to="1142">Inline code like <code>Get-Process | Sort-Object CPU</code> stays inline.</p><h2 data-from="1144" data-to="1165" id="2-task-lists-s5">2. Task lists (S5)</h2><ul data-from="1167" data-to="1359">
-<li class="task-list-item" data-from="1167" data-to="1188"><input type="checkbox" class="task-box" disabled="" data-from="1169" data-to="1172"> Plain open task</li>
-<li class="task-list-item" data-from="1189" data-to="1218"><input type="checkbox" class="task-box" disabled="" data-from="1191" data-to="1194" checked=""> Done task (lowercase x)</li>
-<li class="task-list-item" data-from="1219" data-to="1289"><input type="checkbox" class="task-box" disabled="" data-from="1221" data-to="1224" checked=""> Done task (uppercase X: unticking and ticking again keeps the X)</li>
-<li class="task-list-item" data-from="1290" data-to="1359"><input type="checkbox" class="task-box" disabled="" data-from="1292" data-to="1295"> Parent task<ul data-from="1310" data-to="1359">
-<li class="task-list-item" data-from="1310" data-to="1333"><input type="checkbox" class="task-box" disabled="" data-from="1312" data-to="1315"> Nested child task</li>
-<li class="task-list-item" data-from="1336" data-to="1359"><input type="checkbox" class="task-box" disabled="" data-from="1338" data-to="1341" checked=""> Nested done child</li>
+}</code></pre></div><div class="code-block" data-from="903" data-to="1001" data-lang="json"><pre><code>{ "name": "MdTiger", "startupTargetMs": { "warm": 1000, "cold": 2000 }, "tabs": true }</code></pre></div><div class="code-block" data-from="1003" data-to="1078"><pre><code>A block with no language tag.
+    Indentation must survive copying.</code></pre></div><p data-from="1080" data-to="1142">Inline code like <code>Get-Process | Sort-Object CPU</code> stays inline.</p><h2 data-from="1144" data-to="1165" id="2-task-lists-s5">2. Task lists (S5)</h2><ul data-from="1167" data-to="1359">
+<li class="task-list-item" data-from="1167" data-to="1188"><input type="checkbox" class="task-box" data-from="1169" data-to="1172"> Plain open task</li>
+<li class="task-list-item" data-from="1189" data-to="1218"><input type="checkbox" class="task-box" data-from="1191" data-to="1194" checked=""> Done task (lowercase x)</li>
+<li class="task-list-item" data-from="1219" data-to="1289"><input type="checkbox" class="task-box" data-from="1221" data-to="1224" checked=""> Done task (uppercase X: unticking and ticking again keeps the X)</li>
+<li class="task-list-item" data-from="1290" data-to="1359"><input type="checkbox" class="task-box" data-from="1292" data-to="1295"> Parent task<ul data-from="1310" data-to="1359">
+<li class="task-list-item" data-from="1310" data-to="1333"><input type="checkbox" class="task-box" data-from="1312" data-to="1315"> Nested child task</li>
+<li class="task-list-item" data-from="1336" data-to="1359"><input type="checkbox" class="task-box" data-from="1338" data-to="1341" checked=""> Nested done child</li>
 </ul>
 </li>
 </ul><ol data-from="1360" data-to="1406">
-<li class="task-list-item" data-from="1360" data-to="1380"><input type="checkbox" class="task-box" disabled="" data-from="1363" data-to="1366"> Numbered task</li>
-<li class="task-list-item" data-from="1381" data-to="1406"><input type="checkbox" class="task-box" disabled="" data-from="1384" data-to="1387" checked=""> Numbered done task</li>
-</ol><h2 data-from="1408" data-to="1426" id="3-mermaid-s4">3. Mermaid (S4)</h2><pre data-from="1428" data-to="1637" data-lang="mermaid"><code>flowchart LR
+<li class="task-list-item" data-from="1360" data-to="1380"><input type="checkbox" class="task-box" data-from="1363" data-to="1366"> Numbered task</li>
+<li class="task-list-item" data-from="1381" data-to="1406"><input type="checkbox" class="task-box" data-from="1384" data-to="1387" checked=""> Numbered done task</li>
+</ol><h2 data-from="1408" data-to="1426" id="3-mermaid-s4">3. Mermaid (S4)</h2><div class="mermaid-block" data-state="pending" data-from="1428" data-to="1637" data-lang="mermaid"><pre><code>flowchart LR
     A[Open file] --&gt; B{Changed on disk?}
     B -- no --&gt; C[Render]
     B -- yes --&gt; D{Unsaved edits?}
     D -- no --&gt; E[Reload silently]
-    D -- yes --&gt; F[Ask: reload or keep mine]</code></pre><pre data-from="1639" data-to="1836" data-lang="mermaid"><code>sequenceDiagram
+    D -- yes --&gt; F[Ask: reload or keep mine]</code></pre></div><div class="mermaid-block" data-state="pending" data-from="1639" data-to="1836" data-lang="mermaid"><pre><code>sequenceDiagram
     participant U as User
     participant F as Front end
     participant H as Host shell
     U-&gt;&gt;F: Ctrl+S
     F-&gt;&gt;H: writeFile(path, text, bom)
-    H--&gt;&gt;F: { mtime }</code></pre><p data-from="1838" data-to="1923">This one has a deliberate syntax error; the rest of the document must keep
-rendering:</p><pre data-from="1925" data-to="1996" data-lang="mermaid"><code>flowchart LR
+    H--&gt;&gt;F: { mtime }</code></pre></div><p data-from="1838" data-to="1923">This one has a deliberate syntax error; the rest of the document must keep
+rendering:</p><div class="mermaid-block" data-state="pending" data-from="1925" data-to="1996" data-lang="mermaid"><pre><code>flowchart LR
     A --&gt; 
-    this is not valid mermaid ((</code></pre><h2 data-from="1998" data-to="2010" id="4-tables">4. Tables</h2><div class="table-wrap" data-from="2012" data-to="2163"><table>
+    this is not valid mermaid ((</code></pre></div><h2 data-from="1998" data-to="2010" id="4-tables">4. Tables</h2><div class="table-wrap" data-from="2012" data-to="2163"><table>
 <thead><tr><th data-from="2014" data-to="2025">Requirement</th><th style="text-align:center" data-from="2028" data-to="2036">Priority</th><th style="text-align:right" data-from="2039" data-to="2045">Status</th></tr>
 </thead>
 <tbody>
@@ -94,8 +94,8 @@ exports[`snapshots > tables.md 1`] = `
 <tr><td data-from="308" data-to="317">short row</td><td></td></tr>
 </tbody>
 </table></div><h2 data-from="321" data-to="354" id="tasks-inside-a-table-heavy-doc">Tasks inside a table-heavy doc</h2><ul data-from="356" data-to="458">
-<li class="task-list-item" data-from="356" data-to="414"><input type="checkbox" class="task-box" disabled="" data-from="358" data-to="361"> Check ragged rows render without breaking the layout</li>
-<li class="task-list-item" data-from="415" data-to="458"><input type="checkbox" class="task-box" disabled="" data-from="417" data-to="420"> Check wide tables scroll horizontally</li>
+<li class="task-list-item" data-from="356" data-to="414"><input type="checkbox" class="task-box" data-from="358" data-to="361"> Check ragged rows render without breaking the layout</li>
+<li class="task-list-item" data-from="415" data-to="458"><input type="checkbox" class="task-box" data-from="417" data-to="420"> Check wide tables scroll horizontally</li>
 </ul><div class="table-wrap" data-from="460" data-to="669"><table>
 <thead><tr><th data-from="462" data-to="507">A very wide column header that goes on and on</th><th data-from="510" data-to="554">Another very wide column header that goes on</th><th data-from="557" data-to="606">And a third very wide column header for scrolling</th><th data-from="609" data-to="615">Fourth</th><th data-from="618" data-to="623">Fifth</th></tr>
 </thead>

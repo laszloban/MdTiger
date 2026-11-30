@@ -12,6 +12,8 @@ import type { ModeSwitch } from "./modeSwitch";
 export interface Panes {
   /** The source offset at the top of the visible view. */
   topPos(): number;
+  /** Scrolls the views of the shown tab (if it is `doc`) so that source offset `pos` is at the top: link jumps (S05), later the outline (S06). */
+  jumpTo(doc: Doc, pos: number): void;
 }
 
 /** Source offset of the first line at the top of an editor. `scrollEditorTo` leaves a margin of 8 px
@@ -282,6 +284,15 @@ export function mountPanes(layout: Layout, ws: Workspace, settings: SettingsStor
   return {
     topPos() {
       return shown && shownMode ? topPosIn(shown, shownMode) : 0;
+    },
+    jumpTo(doc, pos) {
+      if (doc !== shown || !shownMode) return;
+      scrollVisibleTo(doc, shownMode, pos);
+      // Both views follow the same position without echoing (as after a mode change).
+      if (shownMode === "split") {
+        ignoreSource = ignoreRendered = true;
+        releaseIgnore();
+      }
     },
   };
 }

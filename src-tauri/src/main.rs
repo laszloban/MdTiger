@@ -168,6 +168,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .on_window_event(on_window_event)
         .manage(AppState { started, initial, shown: AtomicBool::new(false), close_pending: AtomicBool::new(false), close_acked: AtomicBool::new(false) })
         .setup(|app| {

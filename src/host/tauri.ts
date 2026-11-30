@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { listen } from "@tauri-apps/api/event";
 import type { FileData, Host, HostEvent } from "./host";
 
@@ -40,6 +41,9 @@ export function createTauriHost(): Host {
     },
     settingsRead: () => invoke<Record<string, unknown> | null>("settings_read"),
     settingsWrite: (settings) => invoke<void>("settings_write", { json: settings }),
+    fileUrl: (path) => convertFileSrc(path),
+    openUrl: (url) => openUrl(url),
+    openPath: (path) => openPath(path),
     ready(info) {
       void invoke("app_ready", { msSinceNavigation: info.msSinceNavigation });
     },

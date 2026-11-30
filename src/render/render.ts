@@ -36,7 +36,8 @@ export function assignHeadingIds(root: ParentNode): void {
 /** What a link or image target may be: web links, mail, anchors and relative paths. Anything else has no `href`. */
 export function safeUrl(url: string): string | null {
   const u = url.trim();
-  if (/^[a-z][a-z0-9+.-]*:/i.test(u) && !/^(https?:|mailto:|tel:)/i.test(u)) return null;
+  // A drive letter (C:\x) is a local path, not a scheme.
+  if (/^[a-z][a-z0-9+.-]*:/i.test(u) && !/^([a-z]:[\\/]|https?:|mailto:|tel:|file:)/i.test(u)) return null;
   return u;
 }
 
@@ -339,30 +340,53 @@ export function renderBlock(ctx: RenderContext, top: SyntaxNode, bare = false): 
     return `<h${level}${pos(n)}>${inline(n, from, to).trim()}</h${level}>\n`;
   }
 
+  /** The raw content of a code block: no fences, container prefixes (list indent, `>`) and fence indent removed. */
   function codeText(n: SyntaxNode): string {
+    const texts = marksOf(n, "CodeText");
+    if (!texts.length) return "";
+    // GFM: a fence indented by k spaces removes up to k spaces from each content line.
+    let fenceIndent = 0;
     if (n.name === "FencedCode") {
-      const texts = marksOf(n, "CodeText");
-      if (!texts.length) return "";
-      let code = src.slice(texts[0].from, texts[texts.length - 1].to);
-      // Quote markers of an enclosing blockquote sit inside the span: cut them out.
-      const quotes = marksOf(n, "QuoteMark").filter((q) => q.from >= texts[0].from && q.to <= texts[texts.length - 1].to);
-      for (let i = quotes.length - 1; i >= 0; i--) {
-        const q = quotes[i];
-        const end = src[q.to] === " " ? q.to + 1 : q.to;
-        code = code.slice(0, q.from - texts[0].from) + code.slice(end - texts[0].from);
+      const open = n.getChild("CodeMark");
+      if (open) {
+        let i = open.from;
+        while (i > 0 && src[i - 1] === " ") i--;
+        // Only a fence at the start of its line (or right after a container prefix) counts.
+        fenceIndent = open.from - i;
       }
-      return code;
     }
-    return slice(n)
-      .split("\n")
-      .map((l) => l.replace(/^( {4}|\t)/, ""))
-      .join("\n");
+    const strip = (s: string, firstAtLineStart: boolean) => {
+      if (!fenceIndent) return s;
+      return s
+        .split("\n")
+        .map((l, i) => (i > 0 || firstAtLineStart ? l.replace(new RegExp(`^ {1,${fenceIndent}}`), "") : l))
+        .join("\n");
+    };
+    let code = "";
+    for (const t of texts) {
+      const atLineStart = t.from === 0 || src[t.from - 1] === "\n";
+      let seg = strip(slice(t), atLineStart);
+      // A node never carries a container prefix, but the one before it may lack its line break.
+      if (code && !code.endsWith("\n")) code += "\n";
+      code += seg;
+    }
+    // Blank lines before the closing fence have no CodeText node of their own: count them.
+    const close = n.getChildren("CodeMark")[1];
+    if (close) {
+      const between = src.slice(texts[texts.length - 1].to, close.from);
+      const lineBreaks = between.split("\n").length - 1;
+      const extra = lineBreaks - (code.endsWith("\n") ? 0 : 1);
+      if (extra > 0) code += (code.endsWith("\n") ? "" : "\n") + "\n".repeat(extra);
+    }
+    return code.endsWith("\n") ? code.slice(0, -1) : code;
   }
 
   function codeBlock(n: SyntaxNode): string {
     const info = n.getChild("CodeInfo");
     const lang = info ? slice(info).trim().split(/\s+/)[0].toLowerCase() : "";
-    return `<pre${pos(n)}${lang ? ` data-lang="${esc(lang)}"` : ""}><code>${esc(codeText(n))}</code></pre>\n`;
+    // Chrome (language label, copy button), highlighting and Mermaid are added after rendering (rich.ts).
+    const cls = lang === "mermaid" ? ` class="mermaid-block" data-state="pending"` : ` class="code-block"`;
+    return `<div${cls}${pos(n)}${lang ? ` data-lang="${esc(lang)}"` : ""}><pre><code>${esc(codeText(n))}</code></pre></div>\n`;
   }
 
   function list(n: SyntaxNode): string {
@@ -386,8 +410,7 @@ export function renderBlock(ctx: RenderContext, top: SyntaxNode, bare = false): 
           isTask = true;
           const tm = c.getChild("TaskMarker")!;
           const checked = /\[[xX]\]/.test(slice(tm));
-          // Disabled for now: S05 makes the checkbox work.
-          body += `<input type="checkbox" class="task-box" disabled${pos(tm)}${checked ? " checked" : ""}> ${inline(c, tm.to, c.to).trim()}`;
+          body += `<input type="checkbox" class="task-box"${pos(tm)}${checked ? " checked" : ""}> ${inline(c, tm.to, c.to).trim()}`;
         } else if (c.name === "Paragraph" && tight) {
           body += inline(c).trim();
         } else {

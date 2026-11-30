@@ -57,6 +57,12 @@ export interface Host {
   /** Called once the first frame is painted: the shell shows its window. */
   ready(info: { msSinceNavigation: number }): void;
   log(level: LogLevel, message: string): void;
+  /** A URL the page can load for a local file (images). */
+  fileUrl(path: string): string;
+  /** Opens a web or mail link in the default browser / mail app. */
+  openUrl(url: string): Promise<void>;
+  /** Opens a local file with its default application. */
+  openPath(path: string): Promise<void>;
 }
 
 /** Resolves a path relative to a document, for images and .md links. */

@@ -67,6 +67,11 @@ export function createBrowserHost(): Host {
     ready(info) {
       console.info(`[mdtiger] ready after ${info.msSinceNavigation.toFixed(0)} ms`);
     },
+    fileUrl: (path) => "./" + path.replace(/\\/g, "/"),
+    async openUrl(url) {
+      window.open(url, "_blank", "noopener");
+    },
+    async openPath() {},
     log(level, message) {
       console[level](`[mdtiger] ${message}`);
     },

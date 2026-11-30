@@ -77,6 +77,9 @@ export class RenderedView {
   readonly doc: HTMLElement;
   /** Called after every successful render (Split mode re-aligns the panes here). */
   onRender?: () => void;
+  /** Called with the top-level elements a render created (all of them after a full render), once they are in the DOM.
+   *  Kept elements of an incremental render are the same nodes as before: decorating must be idempotent. */
+  onElements?: (els: HTMLElement[]) => void;
   readonly stats: RenderStats = { full: 0, incremental: 0, blocks: 0, lastMs: 0, lastIncrementalMs: 0 };
 
   private entries: Entry[] = [];
@@ -99,17 +102,10 @@ export class RenderedView {
     this.doc = document.createElement("div");
     this.doc.className = "rendered-doc";
     this.el.append(this.doc);
-    // Links in the document never navigate the window; anchors scroll within it.
+    // A link in the document never navigates the window itself (that would replace the whole app page);
+    // following it is up to RichContent (links.ts).
     this.el.addEventListener("click", (e) => {
-      const a = (e.target as Element | null)?.closest?.("a");
-      if (!a) return;
-      e.preventDefault();
-      const href = a.getAttribute("href");
-      if (href?.startsWith("#") && href.length > 1) {
-        const id = decodeURIComponent(href.slice(1));
-        const target = this.doc.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
-        if (target) this.scrollElementToTop(target);
-      }
+      if ((e.target as Element | null)?.closest?.("a")) e.preventDefault();
     });
   }
 
@@ -171,7 +167,9 @@ export class RenderedView {
       if (this.active) this.timer = setTimeout(() => this.renderNow(), 100);
       return false;
     }
-    const src = state.sliceDoc();
+    // Not `sliceDoc()`: that joins lines with the state's line separator (CRLF for Windows files), which
+    // makes the text longer than the document and shifts every offset of the tree by one per line.
+    const src = state.doc.toString();
     const nodes = topLevelBlocks(tree, src);
     const incremental = !this.forceFull && this.pending !== null && this.ctx !== null && this.tryIncremental(src, tree, nodes);
     if (!incremental) this.renderFull(src, tree, nodes);
@@ -225,6 +223,7 @@ export class RenderedView {
     if (this.footnotes) frag.append(this.footnotes);
     this.doc.replaceChildren(frag);
     assignHeadingIds(this.doc);
+    this.onElements?.(Array.from(this.doc.children) as HTMLElement[]);
     this.ctx = ctx;
     this.setEntries(entries);
     this.stats.full++;
@@ -305,6 +304,10 @@ export class RenderedView {
     }
     if (headings) assignHeadingIds(this.doc);
     this.setEntries(result);
+    if (this.onElements) {
+      const created = result.filter((e) => !used.has(e)).flatMap((e) => e.els);
+      if (created.length) this.onElements(created);
+    }
     this.stats.incremental++;
     this.stats.blocks += fresh;
     return true;
@@ -359,6 +362,11 @@ export class RenderedView {
       if (!inner) return best;
       best = inner;
     }
+  }
+
+  /** The rendered element with this id (a heading, or a footnote), if any. */
+  elementById(id: string): HTMLElement | null {
+    return this.doc.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
   }
 
   scrollElementToTop(el: HTMLElement): void {

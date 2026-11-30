@@ -39,14 +39,14 @@ describe("elements", () => {
     expect(el.querySelectorAll("ol > li").length).toBe(2);
     const boxes = el.querySelectorAll<HTMLInputElement>("input.task-box");
     expect(boxes.length).toBe(2);
-    expect(boxes[0].disabled).toBe(true);
+    expect(boxes[0].disabled).toBe(false);
     expect(boxes[0].checked).toBe(false);
     expect(boxes[1].checked).toBe(true);
   });
 
-  it("renders code blocks as plain pre/code, quotes and rules", () => {
+  it("renders code blocks as div.code-block > pre > code, quotes and rules", () => {
     const { el } = render("```js\nlet a = 1 < 2;\n```\n\n    indented\n\n> quoted\n\n---\n");
-    expect(el.querySelector("pre[data-lang=js] code")?.textContent).toBe("let a = 1 < 2;");
+    expect(el.querySelector("div.code-block[data-lang=js] > pre > code")?.textContent).toBe("let a = 1 < 2;");
     expect(el.querySelectorAll("pre").length).toBe(2);
     expect(el.querySelector("blockquote p")?.textContent).toBe("quoted");
     expect(el.querySelector("hr")).not.toBeNull();
@@ -285,6 +285,7 @@ describe("source offsets", () => {
       const slice = text.slice(from, to);
       let re: RegExp | undefined = START[e.tagName];
       if (e.tagName === "DIV" && e.classList.contains("html-block")) re = /^</;
+      if (e.tagName === "DIV" && (e.classList.contains("code-block") || e.classList.contains("mermaid-block"))) re = /^(```|~~~|\S)/;
       if (e.tagName === "A" && e.closest("sup")) re = /^\[\^/;
       if (e.tagName === "LI" && e.closest("section.footnotes")) re = /^\[\^/;
       if (e.tagName === "P" && e.closest("section.footnotes")) re = /^\S/;

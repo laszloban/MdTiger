@@ -714,6 +714,8 @@ kbd {
 .rendered-doc ol,
 .rendered-doc blockquote,
 .rendered-doc pre,
+.rendered-doc .code-block,
+.rendered-doc .mermaid-block,
 .rendered-doc .table-wrap,
 .rendered-doc details {
   margin: 0 0 1em;
@@ -803,13 +805,167 @@ kbd {
 .rendered-doc tbody tr:nth-child(even) td {
   background: var(--bg-zebra);
 }
+/* Images: while loading and when loading fails, the placeholder shows the alt text and the URL. */
 .rendered-doc .image-placeholder {
+  position: relative;
   display: inline-block;
+  max-width: 100%;
   padding: 2px 8px;
   border: 1px dashed var(--border);
   border-radius: 4px;
   color: var(--fg-muted);
   font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.rendered-doc .image-placeholder .md-image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.rendered-doc .image-placeholder.image-loaded {
+  padding: 0;
+  border: 0;
+  font-size: inherit;
+}
+.rendered-doc .image-placeholder.image-loaded .image-label {
+  display: none;
+}
+.rendered-doc .image-placeholder.image-loaded .md-image {
+  position: static;
+  width: auto;
+  height: auto;
+  opacity: 1;
+  vertical-align: middle;
+}
+.rendered-doc .image-placeholder.image-failed .md-image {
+  display: none;
+}
+
+/* Code blocks: label and copy button top right, hidden copy button until hover or focus. */
+.rendered-doc .code-block,
+.rendered-doc .mermaid-block {
+  position: relative;
+}
+.rendered-doc .code-block pre {
+  margin: 0;
+}
+.rendered-doc .code-block pre,
+.rendered-doc .mermaid-block pre {
+  overflow-x: auto;
+  white-space: pre;
+  tab-size: 4;
+}
+.code-wrap .rendered-doc .code-block pre,
+.code-wrap .rendered-doc .mermaid-block pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rendered-doc .code-chrome {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  z-index: 1;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rendered-doc .code-chrome > * {
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rendered-doc .code-lang {
+  font: 11px var(--font-body);
+  color: var(--fg-muted);
+  text-transform: lowercase;
+}
+.rendered-doc .copy-btn,
+.rendered-doc .mermaid-toggle {
+  font: 11px var(--font-body);
+  padding: 1px 7px;
+  color: var(--fg-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.rendered-doc .copy-btn:hover,
+.rendered-doc .mermaid-toggle:hover {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+.rendered-doc .copy-btn {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.rendered-doc .code-block:hover .copy-btn,
+.rendered-doc .mermaid-block:hover .copy-btn,
+.rendered-doc .code-block:focus-within .copy-btn,
+.rendered-doc .mermaid-block:focus-within .copy-btn,
+.rendered-doc .copy-btn.copied {
+  opacity: 1;
+}
+.rendered-doc .copy-btn.copied {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.rendered-doc .mermaid-toggle {
+  opacity: 0;
+}
+.rendered-doc .mermaid-block:hover .mermaid-toggle,
+.rendered-doc .mermaid-block:focus-within .mermaid-toggle {
+  opacity: 1;
+}
+.rendered-doc .mermaid-block[data-state="pending"] .mermaid-toggle,
+.rendered-doc .mermaid-block[data-state="rendering"] .mermaid-toggle,
+.rendered-doc .mermaid-block[data-state="error"] .mermaid-toggle {
+  display: none;
+}
+
+/* Mermaid: the diagram replaces the source; the toggle brings the source back. */
+.rendered-doc .mermaid-svg {
+  display: none;
+  overflow-x: auto;
+  text-align: center;
+}
+.rendered-doc .mermaid-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+.rendered-doc .mermaid-block[data-state="done"] .mermaid-svg {
+  display: block;
+}
+.rendered-doc .mermaid-block[data-state="done"] pre {
+  display: none;
+}
+.rendered-doc .mermaid-block[data-state="done"][data-show="source"] pre {
+  display: block;
+}
+.rendered-doc .mermaid-block[data-state="done"][data-show="source"] .mermaid-svg {
+  display: none;
+}
+.rendered-doc .mermaid-error {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  color: #b3261e;
+  background: rgba(179, 38, 30, 0.08);
+  border: 1px solid rgba(179, 38, 30, 0.35);
+  border-radius: 6px;
+  font-size: 0.9em;
+  white-space: pre-wrap;
+}
+
+/* Links and checkboxes */
+.cm-ctrl-link,
+.cm-ctrl-link * {
+  cursor: pointer !important;
 }
 .rendered-doc img {
   max-width: 100%;

@@ -5,6 +5,7 @@
 import type { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import type { RenderedView } from "../render/view";
+import { TaskMemory } from "../render/tasks";
 import { fileName } from "./paths";
 
 /** How a tab shows its document (FR-EDIT-05). */
@@ -55,6 +56,10 @@ export class Doc {
   mode: Mode = "rendered";
   /** The rendered pane; created with the editor, kept while the tab is open. */
   rendered!: RenderedView;
+  /** Which case ticked task boxes had before they were unticked (until the next save). */
+  readonly tasks = new TaskMemory();
+  /** The rendered pane's interactive side (code blocks, images, links); set by the app. */
+  rich: import("../render/rich").RichContent | null = null;
   /** Slot for S06. */
   fold?: unknown;
 

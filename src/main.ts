@@ -15,7 +15,12 @@ import { showDialog, isDialogOpen } from "./ui/dialog";
 import { mountFindBar } from "./ui/findBar";
 import { mountGotoLine } from "./ui/gotoLine";
 import { mountModeSwitch } from "./ui/modeSwitch";
-import { mountPanes } from "./ui/panes";
+import { mountPanes, type Panes } from "./ui/panes";
+import { followLink } from "./render/links";
+import { RichContent } from "./render/rich";
+import { mermaidLoaded } from "./render/mermaid";
+import { taskToggleChange } from "./render/tasks";
+import type { Doc } from "./core/doc";
 import type { Mode } from "./core/doc";
 import { buildLayout } from "./ui/layout";
 import { createMenu } from "./ui/menu";
@@ -33,8 +38,64 @@ async function main(): Promise<void> {
   const testMode = await host.testMode();
   const overrides = testMode ? { nextPickPath: null as string[] | null, nextSavePath: null as string | null } : undefined;
 
-  const ws = new Workspace({
+  // Opening links (S05). In test mode the opener is replaced by a recorder, so no browser or app starts.
+  const opened: { kind: "url" | "path"; target: string }[] = [];
+  const opener = testMode
+    ? {
+        openUrl: async (target: string) => void opened.push({ kind: "url", target }),
+        openPath: async (target: string) => void opened.push({ kind: "path", target }),
+      }
+    : host;
+  let panes: Panes | null = null;
+  const frames = (n: number) => new Promise<void>((r) => (function tick(i: number) { i <= 0 ? r() : requestAnimationFrame(() => tick(i - 1)); })(n));
+  /** Scrolls the views of `doc` to the heading (or footnote) with this id. */
+  const jumpToAnchor = (doc: Doc, id: string): boolean => {
+    doc.rendered.renderNow();
+    const el = doc.rendered.elementById(id);
+    if (!el) return false;
+    panes?.jumpTo(doc, Number(el.dataset.from ?? 0));
+    return true;
+  };
+  const follow = (doc: Doc, href: string) =>
+    void followLink(href, doc.path, {
+      jumpToAnchor: (id) => jumpToAnchor(doc, id),
+      async openMarkdown(path, anchor) {
+        const target = await ws.open(path);
+        if (!target) return false;
+        if (anchor) {
+          // The tab switch restores its own scroll position in the next frame: jump after it.
+          await frames(2);
+          if (!jumpToAnchor(target, anchor)) layout.setStatus(`No heading #${anchor} in ${target.title}`);
+        }
+        return true;
+      },
+      openUrl: (u) => opener.openUrl(u),
+      openPath: (p) => opener.openPath(p),
+      exists: async (p) => (await host.stat(p)) !== null,
+      hint: (t) => layout.setStatus(t),
+      log: (m) => log.warn(m),
+    });
+
+  const ws: Workspace = new Workspace({
     host,
+    followLink: follow,
+    attachRendered(doc) {
+      doc.rich = new RichContent(doc.rendered, {
+        host,
+        docPath: () => doc.path,
+        followLink: (href) => follow(doc, href),
+        toggleTask(from) {
+          const change = taskToggleChange(doc.view.state, from, doc.tasks);
+          if (!change) return false;
+          doc.view.dispatch({ changes: change, userEvent: "input.toggle-task" });
+          return true;
+        },
+        hoverLink: (href) => layout.setStatus(href ?? ""),
+        undo(redoIt) {
+          (redoIt ? redo : undo)(doc.view);
+        },
+      });
+    },
     drafts: { get: (k) => host.draftGet(k), set: (k, v) => host.draftSet(k, v), remove: (k) => host.draftRemove(k) },
     session: sessionStorage,
     hint: (t) => layout.setStatus(t),
@@ -128,7 +189,10 @@ async function main(): Promise<void> {
   const modeSwitch = mountModeSwitch(layout.toolbar, (m) => {
     if (ws.active) ws.setMode(ws.active, m);
   });
-  mountPanes(layout, ws, settings, modeSwitch);
+  panes = mountPanes(layout, ws, settings, modeSwitch);
+  const applyWrap = () => document.documentElement.classList.toggle("code-wrap", settings.get("code.wrap"));
+  applyWrap();
+  settings.onChange("code.wrap", applyWrap);
   const setMode = (m: Mode) => () => {
     if (ws.active) ws.setMode(ws.active, m);
   };
@@ -178,6 +242,8 @@ async function main(): Promise<void> {
   };
   if (testMode) {
     handle.testHooks = overrides;
+    handle.opened = opened;
+    handle.mermaidLoaded = mermaidLoaded;
     // Simulates a host event (a drop or a second instance) without the OS.
     handle.emitHostEvent = handleHostEvent;
   }
