@@ -131,7 +131,7 @@ All tests pass with `npm run check`, manual checks done, open issues listed.
 ## 6. Implementation notes
 
 **Result:** `npm run check` passes: typecheck, 184 Vitest tests (33 new: 21 in `src/outline/headings.test.ts`, 12 in
-`src/editor/folding.test.ts`), 17 `cargo test` tests, release build, 67 end-to-end tests (54 earlier + 13 in
+`src/editor/folding.test.ts`), 17 `cargo test` tests, release build, 69 end-to-end tests (54 earlier + 15 in
 `tests/e2e/s06-outline.test.mjs`). The end-to-end suites were run twice in a row, green both times. The manual checks (§4.3 and the list at the end of these notes) are left to the user.
 
 **What was built**
@@ -212,6 +212,17 @@ All tests pass with `npm run check`, manual checks done, open issues listed.
 - E2E: the outline's rows are virtual; use `__mdtiger.outline.rowTexts()` for the full list and the DOM rows for
   what is visible. Wait about 300 to 900 ms after an outline click in Split mode before measuring positions.
 - **CSS `content` escapes were mangled to control characters** (`\25BE` became U+0015 + `BE`), which showed as strange characters in the rendered chevrons (S06-09); fixed, the chevrons are `\25BE`, `\25B8` and `\2026`.
+- **Typing in Split (fix after the first verification):** the user saw the outline and the rendered pane jump while
+  typing. Causes found: (1) the outline's current-row driver flipped back to *scroll* on any scroll event more than
+  250 ms after a cursor move, and the Split sync scrolls the panes after edits, so the highlighted row alternated
+  between the caret's section and the top line's section and the outline scrolled to each (test 4d fails without the
+  guard); now scroll events within 800 ms of a key press never hand the decision back to the scroll
+  (`lastKeyAt` in `outline.ts`). (2) `panes.ts` re-aligned the rendered side on *every* `keyup`, i.e. after each typed
+  character; the rendered side now follows navigation keys only (printable keys without Ctrl/Alt/Meta are skipped), as
+  S04-04 decided. The outline row is scrolled into view only when the current row changes (nearest edge, as before).
+  Regression tests 4c (20 characters mid-line in Split: neither pane's nor the outline's `scrollTop` moves, the row
+  stays) and 4d. A one-time shift of about 100 px on the first keystroke on the 2 MB document (the editor's height
+  map settling, the rendered side following) was seen once and is not changed here (S06-12).
 - Shell heredocs with backslashes or quotes were mangled again; use the editor tools for source files.
 
 **Dependencies added:** none. Lucide icons used: `ChevronDown`, `ChevronRight` (already used), `ChevronsDownUp`,
@@ -232,4 +243,5 @@ installed).
 | S06-08 | Ctrl+Shift+O is a browser accelerator in WebView2 (bookmark manager in Chrome); the tests prove our handler gets it over CDP, a real keyboard may differ (as S02-06). | **Confirmed:** works on a real keyboard. |
 | S06-09 | Fold chevrons in the rendered view showed strange characters: the CSS `content` escapes were corrupted into control characters while writing the file. | **Fixed** (SVG mask in a fixed 16×16 px click box); confirmed by the user at verification (2026-11-30). |
 | S06-10 | The highlighted outline row follows the cursor when it moved last, the scroll otherwise. | **Done** (test 4b). |
-| S06-11 | **Intermittent end-to-end failures** (each seen once, none reproduced; the suites were green on the final build in two further full runs and each file passed alone). Seen: **S02-8** (Save As): tab title `● copy.md` instead of `copy.md`, a stray edit was in the document. **S03-2** (Ctrl+F takes the selected word): the find field was empty instead of `alpha`. **S03-10** (Enter continues a list): document `- a\n  - b4` instead of `- a\n  - b`, an extra character typed. **S04-2** (mode keys): timed out waiting for `data-mode === "split"` after Ctrl+3. **S04-5** (Split scrolling): timed out waiting for the editor's `scrollTop < 20`. **S06-6b** (outline keyboard): one failure, text not kept, passed on two reruns. The pattern (stray or missing keystrokes, mode keys not taking effect) points to the window not having the keyboard focus, or to keys from another process (the user, a second test run) reaching the window; the tests send keys through the OS, not CDP. | **Decided:** cause found by the user: they were using the machine during the runs, and clicks landed while test windows popped up. Run the e2e suites without using the machine. Keep the focus-wait idea for later if failures appear on an idle machine. |
+| S06-11 | **Intermittent end-to-end failures** (each seen once, none reproduced; the suites were green on the final build in two further full runs and each file passed alone). Seen: **S02-8** (Save As): tab title `● copy.md` instead of `copy.md`, a stray edit was in the document. **S03-2** (Ctrl+F takes the selected word): the find field was empty instead of `alpha`. **S03-10** (Enter continues a list): document `- a\n  - b4` instead of `- a\n  - b`, an extra character typed. **S04-2** (mode keys): timed out waiting for `data-mode === "split"` after Ctrl+3. **S04-5** (Split scrolling): timed out waiting for the editor's `scrollTop < 20`. **S06-6b** (outline keyboard): one failure, text not kept, passed on two reruns. **S04-5** failed a second time in a full run (the editor's `scrollTop` stayed above 20 after the rendered pane was scrolled to 0): it passed 6 of 6 alone and 4 of 4 as a whole file, so it needs the context of a full run (machine busy after the build, or state left by earlier suites). The pattern (stray or missing keystrokes, mode keys not taking effect) points to the window not having the keyboard focus, or to keys from another process (the user, a second test run) reaching the window; the tests send keys through the OS, not CDP. | **Decided:** cause found by the user: they were using the machine during the runs, and clicks landed while test windows popped up. Run the e2e suites without using the machine. Keep the focus-wait idea for later if failures appear on an idle machine. |
+| S06-12 | On the 2 MB document the first keystroke after placing the caret shifted the editor by about 100 px (CodeMirror's height map settling for lines it had only estimated) and the rendered side followed once; later keystrokes did not move anything. The user's report (jumping at every character) could not be reproduced in the test environment beyond the two causes fixed above (outline highlight flip, keyup re-alignment). | **Resolved:** the user retyped in Split after the fix; the jumping is gone (2026-11-30). |

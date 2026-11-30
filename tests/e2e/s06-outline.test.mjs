@@ -236,6 +236,53 @@ describe("S06 outline sidebar and heading folding", () => {
     await app.waitFor(`${currentTitle} === 'Section 20'`, 5000);
   });
 
+  it("4c. typing mid-line in Split moves neither the rendered pane, nor the editor, nor the outline", async () => {
+    const file = tmpDoc("typing-split.md", sectionsDoc(150));
+    const app = await start({ files: [file] });
+    await app.waitFor(`${outline}.rowTexts().length === 301`);
+    await setMode(app, "Ctrl+3", "split");
+    // Put the caret after the first word of a paragraph in the middle of the document and let everything settle.
+    await app.eval(`(() => { const v = ${view}; const i = v.state.doc.toString().indexOf('Paragraph of section 70.'); v.scrollDOM.scrollTop = v.lineBlockAt(i).top - 420; })()`);
+    await app.eval(`(() => { const v = ${view}; const i = v.state.doc.toString().indexOf('Paragraph of section 70.') + 9; v.dispatch({ selection: { anchor: i } }); v.focus(); })()`);
+    await sleep(1200);
+    const tops = () => app.eval(`({ rendered: ${pane}.scrollTop, editor: ${view}.scrollDOM.scrollTop, outline: document.getElementById('outline-tree').scrollTop, current: (document.querySelector('#outline-tree .ol-row.current') || {}).title })`);
+    const start0 = await tops();
+    const seen = [];
+    for (let i = 0; i < 20; i++) {
+      await app.type("x");
+      await sleep(300);
+      seen.push(await tops());
+    }
+    await sleep(600);
+    seen.push(await tops());
+    assert.ok(seen.every((x) => x.current === start0.current), `the highlighted row stays ${start0.current}: ${JSON.stringify(seen.map((x) => x.current))}`);
+    for (const k of ["rendered", "editor", "outline"]) {
+      const vals = seen.map((s) => s[k]);
+      assert.ok(vals.every((v) => Math.abs(v - start0[k]) < 1), `${k} scrollTop stays ${start0[k]} while typing: ${JSON.stringify(vals)}`);
+    }
+    assert.ok((await app.eval(`${view}.state.doc.toString().includes('Paragraphxxxxxxxxxxxxxxxxxxxx of section 70.')`)), "the characters went into the line");
+  });
+
+  it("4d. scrolling that follows typing (the panes keeping in step) does not flip the highlighted row", async () => {
+    const file = tmpDoc("typing-split2.md", sectionsDoc(150));
+    const app = await start({ files: [file] });
+    await app.waitFor(`${outline}.rowTexts().length === 301`);
+    await setMode(app, "Ctrl+3", "split");
+    await app.eval(`(() => { const v = ${view}; const i = v.state.doc.toString().indexOf('Paragraph of section 70.'); v.scrollDOM.scrollTop = v.lineBlockAt(i).top - 420; })()`);
+    await app.eval(`(() => { const v = ${view}; const i = v.state.doc.toString().indexOf('Paragraph of section 70.') + 9; v.dispatch({ selection: { anchor: i } }); v.focus(); })()`);
+    await sleep(1200);
+    const currentTitle = `(document.querySelector('#outline-tree .ol-row.current') || {}).title`;
+    const before = await app.eval(currentTitle);
+    for (let i = 0; i < 6; i++) {
+      await app.type("x");
+      await sleep(400); // past the short window after the key press
+      // A programmatic scroll of the rendered pane, as the Split sync does after an edit.
+      await app.eval(`(() => { ${pane}.scrollTop += 3; })()`);
+      await sleep(150);
+      assert.equal(await app.eval(currentTitle), before, `the highlighted row stays after keystroke ${i + 1}`);
+    }
+  });
+
   it("5. the fold state survives edits; a new heading appears and the others keep their state", async () => {
     const file = tmpDoc("edits.md", "# Guide\n\n## Install\n\n### Windows\n\ntext\n\n## Usage\n\n### Basics\n\nmore\n\n# Other\n\n## Extra\n");
     const app = await start({ files: [file] });

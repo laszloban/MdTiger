@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | v1.0 – S06 verified, S04 awaiting its 2 MB check, ready to start S07 |
+| **Status** | v1.0 – S01–S06 verified, ready to start S07 |
 | **Date** | 2026-11-25 |
 | **What to build** | [FUNCTIONAL_REQUIREMENTS.md](FUNCTIONAL_REQUIREMENTS.md) (Draft 0.5) |
 | **Technology** | Tauri 2 + one TypeScript front end, decided after the [spike](../spike/RESULTS.md) |
@@ -19,7 +19,7 @@ checked it; then it is committed and pushed.
 | [S01](steps/S01-foundation.md) | Foundation: project, shell, test harness | Verified | a511c3a | 5 (S01-1 to S01-5), all decided |
 | [S02](steps/S02-files-and-tabs.md) | Files and tabs | Verified | 97ea27f | 8 (S02-01 to S02-08), all decided |
 | [S03](steps/S03-source-editor.md) | Source editor, find and replace | Verified | 1059fab | 4 (S03-01, -02, -04, -05; S03-03 resolved), all decided |
-| [S04](steps/S04-rendered-view-and-modes.md) | Rendered view and modes | Done, awaiting verification | 713fca6 | 7 (S04-01 to S04-07) |
+| [S04](steps/S04-rendered-view-and-modes.md) | Rendered view and modes | Verified | 713fca6 | 7 (S04-01 to S04-07), all decided |
 | [S05](steps/S05-rich-content.md) | Rich content: code blocks, Mermaid, images, links, checkboxes | Verified | 8eb875b | 7 (S05-01 to S05-07), all decided |
 | [S06](steps/S06-outline.md) | Outline sidebar and heading folding | Verified | cf50678 | 11 (S06-01 to S06-11), all decided |
 | [S07](steps/S07-formatting-toolbar.md) | Formatting toolbar and table tools | Not started | | |

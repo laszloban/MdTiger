@@ -292,8 +292,13 @@ export function mountOutline(layout: Layout, ws: Workspace, settings: SettingsSt
     ignoreScrollUntil = performance.now() + 250;
     scheduleCurrent();
   });
+  // Scrolls that follow a key press (the panes keeping the caret in view or in step with each other) are not
+  // the reader scrolling: while typing, the highlighted row must not flip between the caret and the top line.
+  let lastKeyAt = -1e9;
+  document.addEventListener("keydown", () => (lastKeyAt = performance.now()), { capture: true, passive: true });
   function onScroll(): void {
-    if (performance.now() > ignoreScrollUntil) driver = "scroll";
+    const now = performance.now();
+    if (now > ignoreScrollUntil && now - lastKeyAt > 800) driver = "scroll";
     scheduleCurrent();
   }
 

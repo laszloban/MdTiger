@@ -157,6 +157,8 @@ in `src/render/render.test.ts`, two snapshots next to it), 17 `cargo test`
 tests, release build, 43 end-to-end tests (9 S01, 14 S02, 10 S03, 10
 S04). The e2e suites were run twice in a row, green each time. The manual
 checks (§4.3) are left to the user.
+**Verified by the user (2026-11-30):** the 2 MB typing check is fine. Typing in Split
+made the outline and the rendered pane jump; fixed in S06's follow-up (see S06 §6, S06-12).
 
 **What was built**
 - `src/editor/markdownSupport.ts`: two Lezer Markdown extensions, `FrontMatter`
@@ -303,10 +305,10 @@ checks (§4.3) are left to the user.
 
 | ID | Issue | Proposal |
 |---|---|---|
-| S04-01 | Every incremental render rewrites `data-from`/`data-to` of all blocks after the edit (about 95 ms on the 2 MB document, 28,900 blocks). Fine for typing, but it grows with the document. | Accept for now; S10 measures. If needed, keep offsets relative to a per-block base and add the delta lazily where they are read. |
-| S04-02 | After a full render (large edit, footnote or link-reference edit) the rendered pane keeps its pixel scroll position, so the content under the reader can move. | Accept; S10 can restore the position through `topSourcePos` / `scrollToPos` around full renders if it bothers. |
-| S04-03 | Footnote definitions render as one paragraph (no block content inside a footnote, no nesting in lists or quotes). | Accept: rare in the documents this app targets. |
-| S04-04 | Split mode does not scroll the rendered side to the cursor while typing, only on scrolling. | Accept; S11/S06 may add "follow the cursor" if wanted. |
-| S04-05 | HTML grouping covers `details`, `div`, `center`, `section` only, and only when the tags sit in HTML blocks of their own. Other tags (`table` with blank lines inside, `p align`) behave as separate blocks. | Accept; extend the list in `WRAPPER` if a real document needs it. |
-| S04-06 | The first render of a big document in Split/Rendered mode blocks the page for about 650 ms (2 MB). | Accept for phase 1 (NFR-02 measures typing and catch-up); S10 may render in time slices. |
-| S04-07 | The mode switch sits next to the menu button at the left of the toolbar; S07 puts the formatting toolbar in the same bar. | Decide the final toolbar layout in S07 (proposal: mode switch stays left, formatting buttons follow it). |
+| S04-01 | Every incremental render rewrites `data-from`/`data-to` of all blocks after the edit (about 95 ms on the 2 MB document, 28,900 blocks). Fine for typing, but it grows with the document. | **Decided:** Accept for now; S10 measures. If needed, keep offsets relative to a per-block base and add the delta lazily where they are read. |
+| S04-02 | After a full render (large edit, footnote or link-reference edit) the rendered pane keeps its pixel scroll position, so the content under the reader can move. | **Decided:** Accept; S10 can restore the position through `topSourcePos` / `scrollToPos` around full renders if it bothers. |
+| S04-03 | Footnote definitions render as one paragraph (no block content inside a footnote, no nesting in lists or quotes). | **Decided:** Accept: rare in the documents this app targets. |
+| S04-04 | Split mode does not scroll the rendered side to the cursor while typing, only on scrolling. | **Decided:** Accept; S11/S06 may add "follow the cursor" if wanted. |
+| S04-05 | HTML grouping covers `details`, `div`, `center`, `section` only, and only when the tags sit in HTML blocks of their own. Other tags (`table` with blank lines inside, `p align`) behave as separate blocks. | **Decided:** Accept; extend the list in `WRAPPER` if a real document needs it. |
+| S04-06 | The first render of a big document in Split/Rendered mode blocks the page for about 650 ms (2 MB). | **Decided:** Accept for phase 1 (NFR-02 measures typing and catch-up); S10 may render in time slices. |
+| S04-07 | The mode switch sits next to the menu button at the left of the toolbar; S07 puts the formatting toolbar in the same bar. | **Decided:** Decide the final toolbar layout in S07 (proposal: mode switch stays left, formatting buttons follow it). |

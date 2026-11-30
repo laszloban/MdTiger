@@ -127,7 +127,11 @@ export function mountPanes(layout: Layout, ws: Workspace, settings: SettingsStor
     const doc = shown;
     if (doc && doc.mode === "split") syncFrom("source");
   };
-  sourcePane.addEventListener("keyup", alignNow);
+  // Typing a character never moves the rendered side (S04-04): only navigation keys align it again.
+  sourcePane.addEventListener("keyup", (e) => {
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) return;
+    alignNow();
+  });
   sourcePane.addEventListener("pointerup", alignNow);
 
   const syncFrom = (from: "source" | "rendered") => {
