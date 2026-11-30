@@ -8,6 +8,7 @@
 // Anything that depends on the whole document (link references, footnotes,
 // heading ids) falls back to a full render, or to a pass over the headings.
 
+import { foldedRanges } from "@codemirror/language";
 import type { ChangeSet, EditorState, Text } from "@codemirror/state";
 import type { Tree } from "@lezer/common";
 import DOMPurify from "dompurify";
@@ -114,8 +115,10 @@ export class RenderedView {
   /** The owner shows the pane (true) or hides it (false). Showing renders at once if the pane is behind. */
   setActive(active: boolean): void {
     this.active = active;
-    if (active) this.renderNow();
-    else this.cancelTimer();
+    if (active) {
+      this.renderNow();
+      this.applyFolds();
+    } else this.cancelTimer();
   }
 
   /** Records an editor change; schedules a render when the pane is visible. */
@@ -178,6 +181,7 @@ export class RenderedView {
     this.forceFull = false;
     this.stats.lastMs = performance.now() - t0;
     if (incremental) this.stats.lastIncrementalMs = this.stats.lastMs;
+    this.applyFolds(true);
     this.onRender?.();
     return true;
   }
@@ -311,6 +315,65 @@ export class RenderedView {
     this.stats.incremental++;
     this.stats.blocks += fresh;
     return true;
+  }
+
+  // ---------------------------------------------------------------- section folds
+
+  private hasHidden = false;
+  private foldSig = "";
+
+  /** Shows the editor's folded heading sections as collapsed (FR-NAV-09): the heading gets `.folded`, the blocks
+   *  up to the next heading of the same or a higher level get `.fold-hidden` (CSS only, nothing is re-rendered).
+   *  Does nothing (and costs nothing) while there are no folds. `force` re-applies after a render. */
+  applyFolds(force = false): void {
+    const ranges: number[] = [];
+    foldedRanges(this.getState()).between(0, this.getState().doc.length, (from) => void ranges.push(from));
+    const sig = ranges.join(",");
+    if (!force && sig === this.foldSig) return;
+    this.foldSig = sig;
+    if (!ranges.length && !this.hasHidden) return;
+    const folded = new Set(ranges);
+    let hideLevel = 0; // level of the folded heading whose section we are in (0: none)
+    let hidden = false;
+    for (const el of Array.from(this.doc.children)) {
+      const m = /^H([1-6])$/.exec(el.tagName);
+      let hide = false;
+      let isFolded = false;
+      if (el.classList.contains("footnotes")) hideLevel = 0;
+      else if (m) {
+        const level = +m[1];
+        if (hideLevel && level <= hideLevel) hideLevel = 0;
+        if (hideLevel) hide = true;
+        else if (folded.has(Number((el as HTMLElement).dataset.to))) {
+          isFolded = true;
+          hideLevel = level;
+        }
+      } else if (hideLevel) hide = true;
+      el.classList.toggle("folded", isFolded);
+      el.classList.toggle("fold-hidden", hide);
+      if (hide) hidden = true;
+    }
+    this.hasHidden = hidden || ranges.length > 0;
+  }
+
+  private flashTimer: ReturnType<typeof setTimeout> | null = null;
+  private flashed: Element | null = null;
+
+  /** Briefly highlights the heading (or block) at `pos`: the outline's jump (FR-NAV-04). */
+  flashAt(pos: number): void {
+    const hit = this.elementAt(pos);
+    const el = hit?.closest("h1,h2,h3,h4,h5,h6") ?? hit;
+    if (!el) return;
+    if (this.flashTimer) clearTimeout(this.flashTimer);
+    this.flashed?.classList.remove("flash");
+    // Restart the animation when the same element is flashed again.
+    void (el as HTMLElement).offsetWidth;
+    el.classList.add("flash");
+    this.flashed = el;
+    this.flashTimer = setTimeout(() => {
+      el.classList.remove("flash");
+      this.flashed = null;
+    }, 1500);
   }
 
   // -------------------------------------------------------------- positions

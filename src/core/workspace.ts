@@ -5,6 +5,7 @@
 import { EditorView } from "@codemirror/view";
 import { createEditorState, createEditorView, type EditorOptions } from "../editor/createEditor";
 import type { Host } from "../host/host";
+import { foldsChanged } from "../editor/folding";
 import { ctrlClickLinks } from "../editor/linkClick";
 import { RenderedView } from "../render/view";
 import { Doc, detectLineSeparator, type LineSeparator, type Mode } from "./doc";
@@ -84,6 +85,13 @@ export class Workspace {
     this.listeners.add(cb);
   }
 
+  private selListeners = new Set<(doc: Doc) => void>();
+
+  /** Called when the cursor or selection of a document moves (also when typing moves it). */
+  onSelection(cb: (doc: Doc) => void): void {
+    this.selListeners.add(cb);
+  }
+
   private emit(): void {
     for (const cb of this.listeners) cb();
   }
@@ -113,6 +121,8 @@ export class Workspace {
   private extensionsFor(doc: Doc) {
     return [
       EditorView.updateListener.of((u) => {
+        if (foldsChanged(u)) doc.rendered.applyFolds();
+        if (u.selectionSet) for (const cb of this.selListeners) cb(doc);
         if (!u.docChanged) return;
         doc.tasks.map(u.changes);
         doc.rendered.notify(u.changes);
@@ -197,6 +207,11 @@ export class Workspace {
   }
 
   /** Sets a tab's view mode (the views follow through `onChange`). */
+  /** Stores the session now (the outline's fold state changed). */
+  saveSession(): void {
+    this.writeSessionNow();
+  }
+
   setMode(doc: Doc, mode: Mode): void {
     if (doc.mode === mode) return;
     doc.mode = mode;
@@ -208,7 +223,7 @@ export class Workspace {
 
   private writeSessionNow(): void {
     writeSession(this.d.session, {
-      tabs: this.docs.map((x) => ({ path: x.path, id: x.id, mode: x.mode })),
+      tabs: this.docs.map((x) => ({ path: x.path, id: x.id, mode: x.mode, fold: x.fold.outline.size ? [...x.fold.outline] : undefined })),
       active: this.activeId,
     });
   }
@@ -223,6 +238,7 @@ export class Workspace {
       else this.newDoc(t.id, await readDraft(this.d.drafts, draftKey(null, t.id)));
       const doc = this.docs.find((x) => x.id === t.id);
       if (doc && (t.mode === "rendered" || t.mode === "source" || t.mode === "split")) doc.mode = t.mode;
+      if (doc && Array.isArray(t.fold)) for (const k of t.fold) if (typeof k === "string") doc.fold.outline.add(k);
     }
     const active = this.docs.find((x) => x.id === s.active) ?? this.docs[this.docs.length - 1];
     if (active) this.activate(active.id);

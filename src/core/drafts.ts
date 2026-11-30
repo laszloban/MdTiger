@@ -78,6 +78,8 @@ export interface SessionTab {
   id: string;
   /** View mode of the tab (S04); absent in older sessions. */
   mode?: string;
+  /** Keys of the outline nodes that are folded (S06). */
+  fold?: string[];
 }
 
 export interface Session {

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | v1.0 – S05 verified, S04 awaiting its 2 MB check, ready to start S06 |
+| **Status** | v1.0 – S06 verified, S04 awaiting its 2 MB check, ready to start S07 |
 | **Date** | 2026-11-25 |
 | **What to build** | [FUNCTIONAL_REQUIREMENTS.md](FUNCTIONAL_REQUIREMENTS.md) (Draft 0.5) |
 | **Technology** | Tauri 2 + one TypeScript front end, decided after the [spike](../spike/RESULTS.md) |
@@ -21,7 +21,7 @@ checked it; then it is committed and pushed.
 | [S03](steps/S03-source-editor.md) | Source editor, find and replace | Verified | 1059fab | 4 (S03-01, -02, -04, -05; S03-03 resolved), all decided |
 | [S04](steps/S04-rendered-view-and-modes.md) | Rendered view and modes | Done, awaiting verification | 713fca6 | 7 (S04-01 to S04-07) |
 | [S05](steps/S05-rich-content.md) | Rich content: code blocks, Mermaid, images, links, checkboxes | Verified | 8eb875b | 7 (S05-01 to S05-07), all decided |
-| [S06](steps/S06-outline.md) | Outline sidebar and heading folding | Not started | | |
+| [S06](steps/S06-outline.md) | Outline sidebar and heading folding | Verified | | 11 (S06-01 to S06-11), all decided |
 | [S07](steps/S07-formatting-toolbar.md) | Formatting toolbar and table tools | Not started | | |
 | [S08](steps/S08-themes-and-styles.md) | Themes (light, dark, follow system) and styles | Not started | | |
 | [S09](steps/S09-settings-palette-integration.md) | Settings, command palette, window and default app | Not started | | |

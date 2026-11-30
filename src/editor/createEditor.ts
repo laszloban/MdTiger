@@ -7,6 +7,7 @@ import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, re
 import { classHighlighter, tags as t } from "@lezer/highlight";
 import type { LineSeparator } from "../core/doc";
 import { findExtension } from "./find";
+import { foldingExtensions } from "./folding";
 import { listShiftTab, listTab } from "./lists";
 import { livePreview } from "./livePreview";
 import { markdownSupport } from "./markdownSupport";
@@ -63,6 +64,7 @@ export function createEditorState(
       highlightActiveLine(),
       bracketMatching(),
       findExtension(),
+      foldingExtensions(),
       options.lineNumbers ? lineNumbers() : [],
       options.livePreview ? livePreview((u) => u) : [],
       ...extra,

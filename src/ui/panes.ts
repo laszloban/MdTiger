@@ -4,6 +4,7 @@
 
 import { EditorView } from "@codemirror/view";
 import type { Doc, Mode } from "../core/doc";
+import { flashPosition, revealPosition } from "../editor/folding";
 import type { SettingsStore } from "../core/settings";
 import type { Workspace } from "../core/workspace";
 import type { Layout } from "./layout";
@@ -12,8 +13,9 @@ import type { ModeSwitch } from "./modeSwitch";
 export interface Panes {
   /** The source offset at the top of the visible view. */
   topPos(): number;
-  /** Scrolls the views of the shown tab (if it is `doc`) so that source offset `pos` is at the top: link jumps (S05), later the outline (S06). */
-  jumpTo(doc: Doc, pos: number): void;
+  /** Scrolls the views of the shown tab (if it is `doc`) so that source offset `pos` is at the top: link jumps (S05)
+   *  and the outline (S06). A folded section that hides `pos` is unfolded first; `flash` briefly highlights the target. */
+  jumpTo(doc: Doc, pos: number, opts?: { flash?: boolean }): void;
 }
 
 /** Source offset of the first line at the top of an editor. `scrollEditorTo` leaves a margin of 8 px
@@ -285,9 +287,15 @@ export function mountPanes(layout: Layout, ws: Workspace, settings: SettingsStor
     topPos() {
       return shown && shownMode ? topPosIn(shown, shownMode) : 0;
     },
-    jumpTo(doc, pos) {
+    jumpTo(doc, pos, opts) {
       if (doc !== shown || !shownMode) return;
+      revealPosition(doc.view, pos);
+      if (shownMode !== "source") doc.rendered.renderNow();
       scrollVisibleTo(doc, shownMode, pos);
+      if (opts?.flash) {
+        if (shownMode !== "rendered") flashPosition(doc.view, pos);
+        if (shownMode !== "source") doc.rendered.flashAt(pos);
+      }
       // Both views follow the same position without echoing (as after a mode change).
       if (shownMode === "split") {
         ignoreSource = ignoreRendered = true;

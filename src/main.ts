@@ -16,6 +16,8 @@ import { mountFindBar } from "./ui/findBar";
 import { mountGotoLine } from "./ui/gotoLine";
 import { mountModeSwitch } from "./ui/modeSwitch";
 import { mountPanes, type Panes } from "./ui/panes";
+import { mountOutline } from "./outline/outline";
+import { foldAllSections, foldSectionAt, toggleSectionOfHeading, unfoldAllSections, unfoldSectionAt } from "./editor/folding";
 import { followLink } from "./render/links";
 import { RichContent } from "./render/rich";
 import { mermaidLoaded } from "./render/mermaid";
@@ -94,6 +96,12 @@ async function main(): Promise<void> {
         undo(redoIt) {
           (redoIt ? redo : undo)(doc.view);
         },
+      });
+      // The chevron left of a rendered heading (drawn by CSS outside the heading's box) folds its section.
+      doc.rendered.el.addEventListener("click", (e) => {
+        const h = (e.target as Element | null)?.closest?.("h1,h2,h3,h4,h5,h6") as HTMLElement | null;
+        if (!h || h.parentElement !== doc.rendered.doc || e.clientX >= h.getBoundingClientRect().left) return;
+        if (toggleSectionOfHeading(doc.view, Number(h.dataset.from))) e.preventDefault();
       });
     },
     drafts: { get: (k) => host.draftGet(k), set: (k, v) => host.draftSet(k, v), remove: (k) => host.draftRemove(k) },
@@ -190,6 +198,15 @@ async function main(): Promise<void> {
     if (ws.active) ws.setMode(ws.active, m);
   });
   panes = mountPanes(layout, ws, settings, modeSwitch);
+  const outline = mountOutline(layout, ws, settings, panes);
+  commands.register({ id: "outline.toggle", label: "Show or hide the outline", shortcut: "Mod-Shift-o", run: () => outline.toggle() });
+  // Section folding (FR-NAV-09). No default shortcuts: CodeMirror's fold keys need Ctrl+Alt on a Hungarian layout.
+  /** Where the reader is: the heading at the top of the rendered view, else the caret. */
+  const foldPos = (d: Doc) => (d.mode === "rendered" ? panes!.topPos() : d.view.state.selection.main.head);
+  commands.register({ id: "fold.section", label: "Fold section", enabled: hasDoc, run: () => void (ws.active && foldSectionAt(ws.active.view, foldPos(ws.active))) });
+  commands.register({ id: "unfold.section", label: "Unfold section", enabled: hasDoc, run: () => void (ws.active && unfoldSectionAt(ws.active.view, foldPos(ws.active))) });
+  commands.register({ id: "fold.all", label: "Fold all sections", enabled: hasDoc, run: () => void (ws.active && foldAllSections(ws.active.view)) });
+  commands.register({ id: "unfold.all", label: "Unfold all sections", enabled: hasDoc, run: () => void (ws.active && unfoldAllSections(ws.active.view)) });
   const applyWrap = () => document.documentElement.classList.toggle("code-wrap", settings.get("code.wrap"));
   applyWrap();
   settings.onChange("code.wrap", applyWrap);
@@ -242,6 +259,7 @@ async function main(): Promise<void> {
   };
   if (testMode) {
     handle.testHooks = overrides;
+    handle.outline = outline;
     handle.opened = opened;
     handle.mermaidLoaded = mermaidLoaded;
     // Simulates a host event (a drop or a second instance) without the OS.

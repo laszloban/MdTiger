@@ -19,6 +19,10 @@ export function detectLineSeparator(text: string): LineSeparator {
   return i > 0 && text[i - 1] === "\r" ? "\r\n" : "\n";
 }
 
+export interface DocFold {
+  outline: Set<string>;
+}
+
 export interface BannerState {
   kind: "restored" | "stale";
   text: string;
@@ -60,8 +64,8 @@ export class Doc {
   readonly tasks = new TaskMemory();
   /** The rendered pane's interactive side (code blocks, images, links); set by the app. */
   rich: import("../render/rich").RichContent | null = null;
-  /** Slot for S06. */
-  fold?: unknown;
+  /** The outline's fold state: keys of the folded nodes (S06). The document's own section folds live in the editor state. */
+  readonly fold: DocFold = { outline: new Set<string>() };
 
   constructor(
     readonly id: string,
