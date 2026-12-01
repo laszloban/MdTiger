@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft 0.6 – technology decided (Tauri 2); additions from the spike review (2026-11-25); FR-CODE-09 added (2026-12-01) |
+| **Status** | Draft 0.7 – technology decided (Tauri 2); additions from the spike review (2026-11-25); FR-CODE-09 and FR-STYLE-06 added (2026-12-01) |
 | **Date** | 2026-11-25 |
 | **Predecessor** | An earlier internal study on extending Zettlr (2026-09/10); not included here |
 | **Next step** | Implementation, see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
@@ -174,6 +174,7 @@ must leave room for it.
 | FR-STYLE-03 | S | Several built-in rendering styles to choose from, e.g. "GitHub-like", "Document/print-like" and "Compact". |
 | FR-STYLE-04 | S | User-defined custom styles that override the built-in ones, and can be shared across the team as files. The format (CSS, or a theme file for colors, fonts, sizes and spacing) follows the chosen technology (§7 Q7). Either way, a style must at least be able to set heading appearance (FR-STYLE-02), fonts, colors, and the look of code blocks and tables. |
 | FR-STYLE-05 | S | Adjustable fonts, font size and content width. Zoom in and out with Ctrl+wheel or Ctrl+±. |
+| FR-STYLE-06 | S | **Rendered width mode.** A three-way switch on the toolbar for the rendered view: **Fixed** (the content width of FR-STYLE-05, the default; roughly an A4 page), **Wide tables** (text stays at the fixed width, tables may use the full pane width) and **Full width** (everything uses the full pane width). The choice applies to all tabs and is remembered. Switching keeps the reading position. |
 
 ### 3.11 Search (FR-SEARCH)
 

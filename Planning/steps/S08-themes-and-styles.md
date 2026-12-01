@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Depends on** | S07 |
-| **Requirements** | FR-STYLE-01 (Light / Dark / Follow system), FR-STYLE-02 … FR-STYLE-05, FR-MERMAID-04 |
+| **Requirements** | FR-STYLE-01 (Light / Dark / Follow system), FR-STYLE-02 … FR-STYLE-05, FR-STYLE-06 (added 2026-12-01), FR-MERMAID-04 |
 | **Spike reference** | `spike/frontend/src/styles.css` (structure only) |
 
 ## 1. Goal
@@ -11,7 +11,8 @@
 A polished look in both light and dark, with a three-way theme choice
 (**Light, Dark, Follow system**; default Follow system) that switches live,
 title bar included; clearly distinct headings; a few built-in rendering
-styles; user-defined styles; and font/size/zoom controls. The tiger icon's
+styles; user-defined styles; font/size/zoom controls; and a three-way
+width switch for the rendered view. The tiger icon's
 orange is the accent color.
 
 ## 2. Scope
@@ -19,7 +20,7 @@ orange is the accent color.
 **In:** color tokens for both themes, theme switching (UI, setting, live OS
 following, window title bar, no flash at startup), editor and code
 highlighting colors, Mermaid theme, rendering styles, custom user styles,
-fonts, content width, zoom.
+fonts, content width, rendered width mode, zoom.
 
 **Out:** the full settings panel (S09; this step adds the toolbar/menu
 controls and settings keys it needs).
@@ -103,13 +104,49 @@ Picker in the toolbar *View* menu and the palette; setting `style`.
 ### 3.6 Fonts, size, width, zoom (FR-STYLE-05)
 
 - Settings: `font.body`, `font.mono`, `font.size` (px), `content.width`
-  (px or `"full"`). Defaults: system UI font (Segoe UI), Cascadia Mono /
-  Consolas, 16 px, 820 px.
+  (px). Defaults: system UI font (Segoe UI), Cascadia Mono /
+  Consolas, 16 px, **800 px** (the current `--render-width`, which the user
+  confirmed: roughly an A4 page at 11 pt; keep it).
 - Zoom of the content (rendered and source, not the toolbar): Ctrl+wheel,
   Ctrl+Plus, Ctrl+Minus, Ctrl+0. On a Hungarian layout `+` is Shift+3 and
   `0` sits left of `1`, so match the typed character (`+`, `-`, `0`) as
   well as the numpad keys (`NumpadAdd`, `NumpadSubtract`, `Numpad0`); range
   50–300 %; shown briefly in the status bar; stored per app (`zoom`).
+
+### 3.7 Rendered width mode (FR-STYLE-06)
+
+Most Markdown is read on screen, and AI-written tables are usually wider
+than the text column. A three-way switch lets the reader give them room
+without losing the comfortable text width.
+
+- Setting `content.widthMode`: `"fixed"` (default) | `"tables"` | `"full"`.
+  One value for the whole app (all tabs), applied live, persisted.
+- **Fixed:** today's look: everything within `content.width` (800 px),
+  centred. Wide tables scroll horizontally (FR-TABLE-01).
+- **Wide tables:** paragraphs, lists, headings, code blocks and Mermaid stay
+  at `content.width`. A table that fits the text column is unchanged. A
+  wider one breaks out of the column up to the full pane width (minus the
+  normal side padding), centred on the pane; if it is still wider, it
+  scrolls horizontally as before. Tables inside lists and quotes break out
+  the same way.
+- **Full width:** `content.width` is ignored; everything uses the pane
+  width minus the side padding.
+- Applies to the rendered pane in Rendered and Split mode. The Source editor
+  is unaffected. Print (S11) always uses the page width.
+- **UI:** a segmented three-button control on the toolbar (Lucide icons,
+  no Unicode glyphs; tooltips *Fixed width*, *Wide tables*, *Full width*);
+  the active one stays highlighted like the mode buttons. It is shown only
+  while a rendered pane is visible. Three commands
+  (`view.width.fixed`, `view.width.tables`, `view.width.full`) and
+  `view.width.cycle`, in the View menu and later the palette (S09). No
+  default shortcut (S08-01).
+- **Reading position:** switching re-flows the text, so keep the block at
+  the top of the view at the top (same anchor logic as the outline jump),
+  and don't let the outline highlight or Split scroll sync jump.
+- Implementation hint: CSS only, driven by a `data-width-mode` attribute on
+  the rendered pane. Do it with container units on the existing size
+  container (`.rendered-pane`), not JS measuring, so that resizing the
+  window or the outline sidebar needs no code.
 
 ## 4. Tests
 
@@ -139,9 +176,16 @@ Picker in the toolbar *View* menu and the palette; setting `style`.
    updates it live.
 7. Zoom: Ctrl+Plus three times → content font size larger, toolbar
    unchanged; Ctrl+0 resets.
-8. No remaining hard-coded colors: a test scans `src/**/*.css|ts` for hex
+8. Width mode, with a fixture holding a paragraph, a narrow table, a
+   12-column table, a code block and a Mermaid diagram, window 1600 px wide:
+   *Fixed* → all at most 800 px; *Wide tables* → the paragraph, code block,
+   diagram and narrow table unchanged, the wide table wider than 800 px and
+   within the pane; *Full width* → the paragraph wider than 800 px. The
+   choice survives a restart; the first visible heading stays put when
+   switching; in Split the Source pane width is unchanged.
+9. No remaining hard-coded colors: a test scans `src/**/*.css|ts` for hex
    / `rgb(` colors outside `tokens.css` and the render style files.
-9. Earlier suites still pass.
+10. Earlier suites still pass.
 
 ### 4.3 Manual
 
@@ -149,6 +193,8 @@ Picker in the toolbar *View* menu and the palette; setting `style`.
   Colors) while MdTiger is open with *Follow system*: content and title bar
   follow within a second.
 - Start in dark mode: no white flash.
+- Width mode on a real document with wide AI-written tables: *Wide tables*
+  reads well on a wide and a narrow window, and with the outline open.
 - Both themes look good with `showcase.md`, including code, tables,
   Mermaid, banners, dialogs and the outline.
 
@@ -164,4 +210,5 @@ All tests pass with `npm run check`, manual checks done, open issues listed.
 
 | ID | Issue | Proposal |
 |---|---|---|
-| | | |
+| S08-01 | Default shortcut for cycling the width mode. | None by default; the user can bind `view.width.cycle` in S09. |
+| S08-02 | Width mode per app or per tab. | **Per app** (one remembered choice for all tabs). |

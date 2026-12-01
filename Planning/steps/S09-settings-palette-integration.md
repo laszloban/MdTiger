@@ -36,7 +36,7 @@ prompt, About.
 
 - Opened by **Ctrl+,** and from the app menu. An in-app overlay panel
   (not a tab, not a separate window), grouped: *Appearance* (theme, style,
-  fonts, size, content width, zoom), *Editor* (default mode, line numbers,
+  fonts, size, content width, width mode, zoom), *Editor* (default mode, line numbers,
   code wrap), *Files* (reopen last session, recent files count),
   *Keyboard shortcuts* (§3.3), *System* (default-app check, open settings
   file, open styles folder, open log folder).

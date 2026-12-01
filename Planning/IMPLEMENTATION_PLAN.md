@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | v1.0 – S01–S07 verified, ready to start S08 |
 | **Date** | 2026-11-25 |
-| **What to build** | [FUNCTIONAL_REQUIREMENTS.md](FUNCTIONAL_REQUIREMENTS.md) (Draft 0.6) |
+| **What to build** | [FUNCTIONAL_REQUIREMENTS.md](FUNCTIONAL_REQUIREMENTS.md) (Draft 0.7) |
 | **Technology** | Tauri 2 + one TypeScript front end, decided after the [spike](../spike/RESULTS.md) |
 | **Scope** | Phase 1: every **M** and **S** requirement. **C** items and live preview (phase 2) are out, but NFR-09 keeps live preview possible. |
 
@@ -192,6 +192,7 @@ Decided or deferred items from the steps land here after each verification.
 | FR-EXPORT-01 print / PDF | S11 |
 | FR-APP-01, -03, -04 | S09 |
 | FR-CODE-09 code block language hints (added 2026-12-01) | S09 |
+| FR-STYLE-06 rendered width mode (added 2026-12-01) | S08 |
 | FR-APP-02 settings | S01 (store), S09 (UI) |
 | FR-APP-05 default app | S09 (prompt), S12 (registration) |
 | FR-APP-06 icon | S01 (window), S12 (installer, association) |
