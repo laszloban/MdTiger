@@ -22,7 +22,7 @@ checked it; then it is committed and pushed.
 | [S04](steps/S04-rendered-view-and-modes.md) | Rendered view and modes | Verified | 713fca6 | 7 (S04-01 to S04-07), all decided |
 | [S05](steps/S05-rich-content.md) | Rich content: code blocks, Mermaid, images, links, checkboxes | Verified | 8eb875b | 7 (S05-01 to S05-07), all decided |
 | [S06](steps/S06-outline.md) | Outline sidebar and heading folding | Verified | cf50678 | 11 (S06-01 to S06-11), all decided |
-| [S07](steps/S07-formatting-toolbar.md) | Formatting toolbar and table tools | Verified | | 11 (S07-01 to S07-11), all decided |
+| [S07](steps/S07-formatting-toolbar.md) | Formatting toolbar and table tools | Verified | 0590958 | 11 (S07-01 to S07-11), all decided |
 | [S08](steps/S08-themes-and-styles.md) | Themes (light, dark, follow system) and styles | Not started | | |
 | [S09](steps/S09-settings-palette-integration.md) | Settings, command palette, window and default app | Not started | | |
 | [S10](steps/S10-resilience-and-performance.md) | External changes, resilience, performance | Not started | | |
