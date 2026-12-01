@@ -63,6 +63,14 @@ export interface Host {
   openUrl(url: string): Promise<void>;
   /** Opens a local file with its default application. */
   openPath(path: string): Promise<void>;
+  /** Sets the native window (title bar) theme; null follows the system (FR-STYLE-01). */
+  setWindowTheme(theme: "light" | "dark" | null): void;
+  /** The folder of custom rendering styles (created if missing), for "Open styles folder" (FR-STYLE-04). */
+  stylesDir(): Promise<string>;
+  /** The custom style files (*.css) with their modification times, sorted by name. */
+  stylesList(): Promise<{ name: string; mtime: number }[]>;
+  /** The text of one custom style file, or null if it is gone. `name` is the file name without `.css`. */
+  styleRead(name: string): Promise<{ css: string; mtime: number } | null>;
 }
 
 /** Resolves a path relative to a document, for images and .md links. */

@@ -1,0 +1,87 @@
+/* Colour tokens (S08). Every colour in the app comes from here or from a
+   render style file; `src/styles/colors.test.ts` fails on a hard-coded colour
+   anywhere else. `tools/contrast.mjs` checks the text pairs against WCAG AA.
+   theme.ts sets data-theme on <html> before the first paint.
+
+   Accent: the tiger icon runs from dark orange (#C4561A) to light orange
+   (#F2A541). Light theme: a slightly darker orange so that white text on it
+   reaches 4.5:1. Dark theme: the light end of the gradient with dark text. */
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-chrome: #f3f3f4;
+  --bg-sidebar: #f8f8f9;
+  --bg-tab-active: #ffffff;
+  --bg-code: #f3f4f6;
+  --bg-zebra: #f8f9fa;
+  --bg-hover: rgba(0, 0, 0, 0.07);
+  --bg-active-line: rgba(0, 0, 0, 0.04);
+  --bg-find-match: rgba(217, 115, 31, 0.28);
+  --bg-find-current: rgba(217, 115, 31, 0.6);
+  --bg-selection: rgba(60, 130, 220, 0.3);
+  --overlay: rgba(0, 0, 0, 0.35);
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+  --fg: #1f2328;
+  --fg-muted: #596270;
+  --border: #d0d4d9;
+  --accent: #bb4f15;
+  --accent-text: #b24a12;
+  --fg-on-accent: #ffffff;
+  --focus-ring: #0b66c3;
+  --danger: #b3261e;
+  --danger-bg: rgba(179, 38, 30, 0.08);
+  --danger-border: rgba(179, 38, 30, 0.35);
+
+  /* Source and code highlighting (@lezer/highlight classHighlighter) */
+  --tok-heading: #0b5394;
+  --tok-keyword: #a626a4;
+  --tok-string: #2e7d32;
+  --tok-number: #a35200;
+  --tok-comment: #626b78;
+  --tok-meta: #626b78;
+  --tok-link: #0b66c3;
+  --tok-name: #1f2328;
+  --tok-type: #0b7285;
+  --tok-property: #8a3b12;
+  --tok-operator: #1f2328;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1b1d21;
+  --bg-chrome: #25282d;
+  --bg-sidebar: #212429;
+  --bg-tab-active: #1b1d21;
+  --bg-code: #262a31;
+  --bg-zebra: #20232a;
+  --bg-hover: rgba(255, 255, 255, 0.09);
+  --bg-active-line: rgba(255, 255, 255, 0.05);
+  --bg-find-match: rgba(242, 165, 65, 0.3);
+  --bg-find-current: rgba(242, 165, 65, 0.6);
+  --bg-selection: rgba(90, 150, 240, 0.4);
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+  --fg: #e3e6ea;
+  --fg-muted: #a0a8b3;
+  --border: #3b4048;
+  --accent: #f2a541;
+  --accent-text: #f2a541;
+  --fg-on-accent: #1b1d21;
+  --focus-ring: #6cb3ff;
+  --danger: #ff8a80;
+  --danger-bg: rgba(255, 138, 128, 0.12);
+  --danger-border: rgba(255, 138, 128, 0.4);
+
+  --tok-heading: #7cb7ff;
+  --tok-keyword: #d68ee0;
+  --tok-string: #8fd694;
+  --tok-number: #f0a860;
+  --tok-comment: #9aa3af;
+  --tok-meta: #9aa3af;
+  --tok-link: #6cb3ff;
+  --tok-name: #e3e6ea;
+  --tok-type: #5fcfe3;
+  --tok-property: #e8a27c;
+  --tok-operator: #e3e6ea;
+}

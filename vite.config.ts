@@ -13,6 +13,6 @@ export default defineConfig(({ command }) => ({
   server: { port: 5178, strictPort: true },
   test: {
     environment: "happy-dom",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "tools/**/*.test.mjs"],
   },
 }));

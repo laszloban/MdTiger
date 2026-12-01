@@ -37,7 +37,7 @@ be unit-tested without a DOM, and is registered in the command registry.
 | Inline code | Ctrl+Shift+C | `` ` ``; if the selection contains a backtick, use a longer fence. |
 | Code block | Ctrl+Shift+K | Wrap the selected lines in ```` ``` ```` fences (cursor after the opening fence to type a language); inside a block: remove the fences. |
 | Link | Ctrl+K | `[selection](url)` with `url` selected; if the selection looks like a URL, `[](selection)` with the cursor in the brackets. |
-| Heading 1–6 / Paragraph | Ctrl+Shift+1…6, Ctrl+Shift+0 | Set the level of the current line(s); same level again removes it. |
+| Heading 1–6 / Paragraph | Alt+1…6, Alt+0 (moved from Ctrl+Shift+1…6 / 0 in S08, S08-03) | Set the level of the current line(s); same level again removes it. |
 | Bulleted list | Ctrl+Shift+8 | Toggle `- ` on the selected lines (convert from numbered/task). |
 | Numbered list | Ctrl+Shift+7 | Toggle `1. `, `2. `, … on the selected lines. |
 | Task list | Ctrl+Shift+9 | Toggle `- [ ] `. |
@@ -168,7 +168,7 @@ and again with `npm run e2e`), green both times. The manual checks (§4.3 and th
 | Strikethrough | Ctrl+Shift+X | | Task list | Ctrl+Shift+9 |
 | Inline code | Ctrl+Shift+C | | Toggle task | Ctrl+Enter |
 | Code block | Ctrl+Shift+K | | Quote | Ctrl+Shift+Q |
-| Link | Ctrl+K | | Heading 1 to 6 / Paragraph | Ctrl+Shift+1 to 6 / 0 |
+| Link | Ctrl+K | | Heading 1 to 6 / Paragraph | Alt+1 to 6 (by code) / Alt+0 (by the typed "0": on a Hungarian layout that key has code Backquote and Digit0 types "ö") (2026-12-01: was Ctrl+Shift+1 to 6 / 0; moved in S08, S08-03: on a Hungarian layout Ctrl+Shift+3 types "+" = zoom in) |
 
 Rule, Insert table, Standardize table and Standardize all tables have no shortcut. Command ids: `format.bold`, `.italic`,
 `.strike`, `.code`, `.codeBlock`, `.link`, `.paragraph`, `.heading1` to `.heading6`, `.bullet`, `.numbered`, `.task`,
@@ -290,7 +290,7 @@ and on any formatting shortcut that CodeMirror's own keymap still binds.
 
 **Manual checks for the user (§4.3 and more)**
 - On a real Hungarian keyboard: Ctrl+Shift+C, Ctrl+Shift+Q, Ctrl+Shift+K, Ctrl+Shift+X, Ctrl+K, Ctrl+B, Ctrl+I, Ctrl+Enter
-  and Ctrl+Shift+0 to 9 reach MdTiger (WebView2 may keep some for itself, see S07-02).
+  and Alt+0 to 6 (headings, moved from Ctrl+Shift in S08) and Ctrl+Shift+7 to 9 reach MdTiger (WebView2 may keep some for itself, see S07-02).
 - Formatting feels predictable on real documents: selection after each command, line starts, inside nested lists.
 - The toolbar at the window's minimum width and at a width where only some buttons overflow.
 - Insert a table with the picker and with Custom; standardize one table and all tables on a real document; Hungarian text and a

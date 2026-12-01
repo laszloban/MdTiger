@@ -1,0 +1,433 @@
+/* base: github */
+/* =====================================================================================
+   MdTiger default style as a template.
+
+   This file reproduces the built-in "GitHub" look exactly, and sets EVERYTHING a custom
+   style can change, each item with a comment saying what it controls. Choose it in the
+   View menu and nothing changes; then edit a value and watch the page follow (the file
+   is re-read about once a second while it is active).
+
+   Copy it to %APPDATA%\MdTiger\styles\ under a new name, delete what you do not change
+   (an unchanged item can simply be left out: the base style supplies it), and edit.
+
+   Colours: use the tokens (var(--...)) where you can, so that the style works in both
+   themes. The two token blocks below define the tokens themselves; edit them to retheme.
+   The text size and zoom come from the settings (font.size, zoom): not set here.
+   ===================================================================================== */
+
+
+/* ------------------------------------------------------------------ 1. Colour tokens */
+
+/* Light theme. --bg page, --bg-chrome toolbar and tab strip, --bg-sidebar outline and
+   front matter box, --bg-tab-active active tab, --bg-code code blocks / inline code /
+   table header, --bg-zebra every second table row, --bg-hover hover shade of buttons,
+   --bg-active-line the caret's line in the source, --bg-find-match / --bg-find-current
+   search hits, --bg-selection selected text in the source, --overlay dim behind dialogs,
+   --shadow menus and dialogs. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-chrome: #f3f3f4;
+  --bg-sidebar: #f8f8f9;
+  --bg-tab-active: #ffffff;
+  --bg-code: #f3f4f6;
+  --bg-zebra: #f8f9fa;
+  --bg-hover: rgba(0, 0, 0, 0.07);
+  --bg-active-line: rgba(0, 0, 0, 0.04);
+  --bg-find-match: rgba(217, 115, 31, 0.28);
+  --bg-find-current: rgba(217, 115, 31, 0.6);
+  --bg-selection: rgba(60, 130, 220, 0.3);
+  --overlay: rgba(0, 0, 0, 0.35);
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+
+  /* --fg body text, --fg-muted secondary text (quotes, H6, labels), --border lines and
+     frames, --accent the tiger orange (active buttons, rules), --accent-text the accent
+     when used as text on the page, --fg-on-accent text on an accent background,
+     --focus-ring keyboard focus, --danger / -bg / -border error boxes. */
+  --fg: #1f2328;
+  --fg-muted: #596270;
+  --border: #d0d4d9;
+  --accent: #bb4f15;
+  --accent-text: #b24a12;
+  --fg-on-accent: #ffffff;
+  --focus-ring: #0b66c3;
+  --danger: #b3261e;
+  --danger-bg: rgba(179, 38, 30, 0.08);
+  --danger-border: rgba(179, 38, 30, 0.35);
+
+  /* Highlight colours (code blocks and the source editor): headings, keywords, strings,
+     numbers, comments, meta (front matter, quote marks), links, plain names, types,
+     properties, operators. */
+  --tok-heading: #0b5394;
+  --tok-keyword: #a626a4;
+  --tok-string: #2e7d32;
+  --tok-number: #a35200;
+  --tok-comment: #626b78;
+  --tok-meta: #626b78;
+  --tok-link: #0b66c3;
+  --tok-name: #1f2328;
+  --tok-type: #0b7285;
+  --tok-property: #8a3b12;
+  --tok-operator: #1f2328;
+}
+
+/* Dark theme: the same tokens. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1b1d21;
+  --bg-chrome: #25282d;
+  --bg-sidebar: #212429;
+  --bg-tab-active: #1b1d21;
+  --bg-code: #262a31;
+  --bg-zebra: #20232a;
+  --bg-hover: rgba(255, 255, 255, 0.09);
+  --bg-active-line: rgba(255, 255, 255, 0.05);
+  --bg-find-match: rgba(242, 165, 65, 0.3);
+  --bg-find-current: rgba(242, 165, 65, 0.6);
+  --bg-selection: rgba(90, 150, 240, 0.4);
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+  --fg: #e3e6ea;
+  --fg-muted: #a0a8b3;
+  --border: #3b4048;
+  --accent: #f2a541;
+  --accent-text: #f2a541;
+  --fg-on-accent: #1b1d21;
+  --focus-ring: #6cb3ff;
+  --danger: #ff8a80;
+  --danger-bg: rgba(255, 138, 128, 0.12);
+  --danger-border: rgba(255, 138, 128, 0.4);
+  --tok-heading: #7cb7ff;
+  --tok-keyword: #d68ee0;
+  --tok-string: #8fd694;
+  --tok-number: #f0a860;
+  --tok-comment: #9aa3af;
+  --tok-meta: #9aa3af;
+  --tok-link: #6cb3ff;
+  --tok-name: #e3e6ea;
+  --tok-type: #5fcfe3;
+  --tok-property: #e8a27c;
+  --tok-operator: #e3e6ea;
+}
+
+
+/* ------------------------------------------------------------------ 2. Fonts */
+
+/* The font families of the rendered document. (Set here, on .rendered: the page root's own
+   values come from the settings font.body / font.mono and would win over a :root rule.)
+   --font-body text, headings, labels; --font-mono code, inline code, keyboard keys. */
+.rendered {
+  --font-body: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+}
+
+
+/* ------------------------------------------------------------------ 3. The document */
+
+/* The whole document: body font, line height (1.65 = airy) and text colour. */
+.rendered {
+  font-family: var(--font-body);
+  line-height: 1.65;
+  color: var(--fg);
+}
+
+
+/* ------------------------------------------------------------------ 4. Headings */
+
+/* All headings: space above and below, line height, weight. */
+.rendered h1,
+.rendered h2,
+.rendered h3,
+.rendered h4,
+.rendered h5,
+.rendered h6 {
+  margin: 1.5em 0 0.6em;
+  line-height: 1.25;
+  font-weight: 650;
+}
+
+/* H1: size, weight, and the rule under it (space + colour). */
+.rendered h1 {
+  font-size: 2em;
+  font-weight: 700;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border);
+}
+
+/* H2: size and its rule. */
+.rendered h2 {
+  font-size: 1.6em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--border);
+}
+
+/* H3 to H5: sizes only. Every level must stay smaller than the one above it. */
+.rendered h3 { font-size: 1.3em; }
+.rendered h4 { font-size: 1.15em; }
+.rendered h5 { font-size: 1em; }
+
+/* H6: small, muted, upper case with letter spacing. */
+.rendered h6 {
+  font-size: 0.9em;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+
+/* ------------------------------------------------------------------ 5. Text blocks */
+
+/* Paragraphs, lists, quotes, code blocks, tables, diagrams, details boxes: the space after each. */
+.rendered p,
+.rendered ul,
+.rendered ol,
+.rendered blockquote,
+.rendered pre,
+.rendered .code-block,
+.rendered .mermaid-block,
+.rendered .table-wrap,
+.rendered details {
+  margin: 0 0 1em;
+}
+
+/* Links: colour, underline (none; shown on hover). */
+.rendered a {
+  color: var(--tok-link);
+  text-decoration: none;
+}
+.rendered a:hover {
+  text-decoration: underline;
+}
+
+/* Bulleted and numbered lists: the indent, and the gap around a nested list. */
+.rendered ul,
+.rendered ol {
+  padding-left: 2em;
+}
+.rendered li > ul,
+.rendered li > ol {
+  margin: 0.25em 0;
+}
+
+/* Task lists: the item (no bullet, pulled left to line the box up) and the checkbox itself. */
+.rendered li.task-list-item {
+  list-style: none;
+  margin-left: -1.4em;
+}
+.rendered .task-box {
+  margin: 0 0.4em 0 0;
+  vertical-align: middle;
+}
+
+/* Block quotes: indent, text colour, the bar on the left (width + colour). */
+.rendered blockquote {
+  padding: 0 1em;
+  color: var(--fg-muted);
+  border-left: 4px solid var(--border);
+}
+
+/* Horizontal rules: thickness, spacing, colour. */
+.rendered hr {
+  height: 2px;
+  margin: 1.5em 0;
+  border: 0;
+  background: var(--border);
+}
+
+/* Images: the dashed frame shown while an image loads or when it cannot be loaded. */
+.rendered .image-placeholder {
+  padding: 2px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  color: var(--fg-muted);
+  font-size: 0.9em;
+}
+/* A loaded image has no frame. */
+.rendered .image-placeholder.image-loaded {
+  padding: 0;
+  border: 0;
+  font-size: inherit;
+}
+.rendered img {
+  max-width: 100%;
+}
+
+/* "details" boxes (collapsible sections written as HTML): frame and summary line. */
+.rendered details {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.rendered details > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+/* The front matter box at the top of a document. */
+.rendered details.front-matter {
+  background: var(--bg-sidebar);
+  color: var(--fg-muted);
+  font-size: 0.9em;
+}
+
+/* Footnotes: the reference mark in the text, and the section at the end of the document. */
+.rendered sup.footnote-ref {
+  font-size: 0.75em;
+  line-height: 0;
+}
+.rendered section.footnotes {
+  margin-top: 2em;
+  font-size: 0.9em;
+  color: var(--fg-muted);
+}
+.rendered .footnote-back {
+  margin-left: 0.3em;
+}
+
+
+/* ------------------------------------------------------------------ 6. Code */
+
+/* Inline code: font, size (relative to the text), padding, background, corners. */
+.rendered code {
+  font: 0.9em var(--font-mono);
+  padding: 0.15em 0.35em;
+  background: var(--bg-code);
+  border-radius: 4px;
+}
+
+/* Code blocks: padding, background, corners, line height. */
+.rendered pre {
+  padding: 12px 14px;
+  background: var(--bg-code);
+  border-radius: 6px;
+  line-height: 1.45;
+}
+/* The space after a code block belongs to its wrapper (section 5), not to the pre inside it. */
+.rendered .code-block pre {
+  margin: 0;
+}
+/* The code inside a block: no extra padding or background; its size. */
+.rendered pre code {
+  padding: 0;
+  background: none;
+  font-size: 0.88em;
+}
+
+/* Keyboard keys (the kbd element). */
+.rendered kbd {
+  font: 0.85em var(--font-mono);
+  padding: 0.1em 0.4em;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--bg-code);
+}
+
+/* The language label and the Copy / Source buttons at the top right of a code block. */
+.rendered .code-lang {
+  font: 11px var(--font-body);
+  color: var(--fg-muted);
+  text-transform: lowercase;
+}
+.rendered .copy-btn,
+.rendered .mermaid-toggle {
+  font: 11px var(--font-body);
+  padding: 1px 7px;
+  color: var(--fg-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.rendered .copy-btn:hover,
+.rendered .mermaid-toggle:hover {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+.rendered .copy-btn.copied {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Syntax highlighting inside code blocks: which token colour each kind of code gets
+   (the colours themselves are the --tok-* tokens above). */
+.rendered .tok-keyword,
+.rendered .tok-modifier,
+.rendered .tok-controlKeyword,
+.rendered .tok-definitionKeyword,
+.rendered .tok-moduleKeyword,
+.rendered .tok-operatorKeyword { color: var(--tok-keyword); }
+.rendered .tok-string,
+.rendered .tok-string2,
+.rendered .tok-regexp { color: var(--tok-string); }
+.rendered .tok-number,
+.rendered .tok-bool,
+.rendered .tok-atom,
+.rendered .tok-integer,
+.rendered .tok-float { color: var(--tok-number); }
+.rendered .tok-comment,
+.rendered .tok-lineComment,
+.rendered .tok-blockComment { color: var(--tok-comment); font-style: italic; }
+.rendered .tok-meta,
+.rendered .tok-processingInstruction,
+.rendered .tok-contentSeparator,
+.rendered .tok-quote { color: var(--tok-meta); }
+.rendered .tok-typeName,
+.rendered .tok-className,
+.rendered .tok-namespace { color: var(--tok-type); }
+.rendered .tok-propertyName,
+.rendered .tok-attributeName { color: var(--tok-property); }
+.rendered .tok-variableName,
+.rendered .tok-name,
+.rendered .tok-labelName { color: var(--tok-name); }
+.rendered .tok-operator,
+.rendered .tok-punctuation { color: var(--tok-operator); }
+.rendered .tok-link,
+.rendered .tok-url { color: var(--tok-link); }
+.rendered .tok-heading { color: var(--tok-heading); }
+
+
+/* ------------------------------------------------------------------ 7. Tables */
+
+/* The table: collapsed borders, minimum width (a share of the text column). */
+.rendered table {
+  border-collapse: collapse;
+  min-width: 40%;
+}
+/* Every cell: widest a cell may get, padding, the grid lines (width + colour), alignment. */
+.rendered th,
+.rendered td {
+  max-width: 28em;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+/* The header row: weight and background. */
+.rendered th {
+  font-weight: 650;
+  background: var(--bg-code);
+}
+/* Every second body row (zebra stripes). */
+.rendered tbody tr:nth-child(even) td {
+  background: var(--bg-zebra);
+}
+
+
+/* ------------------------------------------------------------------ 8. Mermaid diagrams */
+
+/* The diagram container: how the picture sits (centred). The diagram's own colours follow
+   the theme (Mermaid's light / dark palette) and are not set from CSS. */
+.rendered .mermaid-svg {
+  text-align: center;
+}
+.rendered .mermaid-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+/* The message box shown when a diagram has a syntax error. */
+.rendered .mermaid-error {
+  padding: 8px 12px;
+  color: var(--danger);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-radius: 6px;
+  font-size: 0.9em;
+}

@@ -9,6 +9,8 @@ mod logging;
 mod profile;
 mod recovery;
 mod settings;
+mod styles;
+mod theme;
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -179,6 +181,11 @@ fn main() {
                 .inner_size(1280.0, 860.0)
                 .min_inner_size(640.0, 400.0)
                 .visible(false);
+            // The theme before the page exists: title bar, and the colour WebView2 paints first (FR-STYLE-01).
+            let stored = theme::stored_theme();
+            let dark = theme::is_dark(stored, stored.is_none() && theme::system_is_dark());
+            let (r, g, b, a) = theme::background(dark);
+            window = window.theme(stored).background_color(tauri::window::Color(r, g, b, a));
             #[cfg(windows)]
             {
                 window = window.data_directory(profile::webview_dir());
@@ -221,6 +228,10 @@ fn main() {
             settings::settings_write,
             log_msg,
             app_ready,
+            theme::set_window_theme,
+            styles::styles_dir,
+            styles::styles_list,
+            styles::style_read,
             test_panic
         ])
     } else {
@@ -241,7 +252,11 @@ fn main() {
             settings::settings_read,
             settings::settings_write,
             log_msg,
-            app_ready
+            app_ready,
+            theme::set_window_theme,
+            styles::styles_dir,
+            styles::styles_list,
+            styles::style_read
         ])
     };
 

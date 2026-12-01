@@ -1,20 +1,30 @@
 // A small reusable dropdown menu. The app menu button uses it for the file
-// commands; later steps add items or reuse the component.
+// commands; the theme and view menus (S08) reuse it with their own icon,
+// section headings and checked items.
 
-import { createElement, Menu as MenuIcon } from "lucide";
+import { Check, createElement, Menu as MenuIcon, type IconNode } from "lucide";
 import type { CommandRegistry } from "../core/commands";
 
 export interface MenuItem {
   /** A command id: the item runs it, shows its shortcut, and is disabled with it. */
-  command: string;
+  command?: string;
+  /** Instead of a command: an item with its own label and action (a custom style, say). */
+  run?: () => void;
   label?: string;
+  /** Element id suffix for items without a command. */
+  key?: string;
   /** A separator is drawn above this item. */
   separator?: boolean;
+  /** A small heading above this item (also draws a separator unless it is the first item). */
+  section?: string;
+  /** Shows a check mark (and role menuitemradio): the current choice of a group. */
+  checked?: boolean;
 }
 
 /** "Mod-Shift-s" → "Ctrl+Shift+S". */
 export function formatShortcut(shortcut: string): string {
   return shortcut
+    .replace(/@(?=[0-9]$)/, "")
     .replace(/^Mod-/, "Ctrl+")
     .replace(/-(?=.)/g, "+")
     .replace(/\+([a-z])$/, (_, c: string) => `+${c.toUpperCase()}`);
@@ -23,9 +33,22 @@ export function formatShortcut(shortcut: string): string {
 export interface MenuHandle {
   button: HTMLButtonElement;
   close(): void;
+  /** Replaces the icon of the button (the theme button shows the current choice). */
+  setIcon(icon: IconNode): void;
 }
 
-export function createMenu(parent: HTMLElement, registry: CommandRegistry, items: MenuItem[], opts: { id: string; label: string }): MenuHandle {
+export interface MenuOptions {
+  id: string;
+  label: string;
+  /** The button's icon (default: the hamburger). */
+  icon?: IconNode;
+  /** Open towards the left (menus at the right end of the toolbar). */
+  alignRight?: boolean;
+  /** Called just before the menu opens (a style list is read then). */
+  beforeOpen?: () => void | Promise<void>;
+}
+
+export function createMenu(parent: HTMLElement, registry: CommandRegistry, itemsOrFn: MenuItem[] | (() => MenuItem[]), opts: MenuOptions): MenuHandle {
   const wrap = document.createElement("div");
   wrap.className = "menu-wrap";
   const button = document.createElement("button");
@@ -36,11 +59,12 @@ export function createMenu(parent: HTMLElement, registry: CommandRegistry, items
   button.setAttribute("aria-label", opts.label);
   button.setAttribute("aria-haspopup", "menu");
   button.setAttribute("aria-expanded", "false");
-  button.append(createElement(MenuIcon, { width: 18, height: 18 }));
+  const setIcon = (icon: IconNode) => button.replaceChildren(createElement(icon, { width: 18, height: 18 }));
+  setIcon(opts.icon ?? MenuIcon);
 
   const list = document.createElement("div");
   list.id = opts.id;
-  list.className = "menu";
+  list.className = opts.alignRight ? "menu menu-right" : "menu";
   list.setAttribute("role", "menu");
   list.hidden = true;
   wrap.append(button, list);
@@ -54,25 +78,42 @@ export function createMenu(parent: HTMLElement, registry: CommandRegistry, items
 
   const render = () => {
     list.replaceChildren();
-    for (const item of items) {
-      const cmd = registry.get(item.command);
-      if (!cmd) continue;
-      if (item.separator) {
-        const sep = document.createElement("div");
-        sep.className = "menu-separator";
-        sep.setAttribute("role", "separator");
-        list.append(sep);
+    const items = typeof itemsOrFn === "function" ? itemsOrFn() : itemsOrFn;
+    items.forEach((item, index) => {
+      const cmd = item.command ? registry.get(item.command) : undefined;
+      if (item.command && !cmd) return;
+      if (item.section || item.separator) {
+        if (index > 0) {
+          const sep = document.createElement("div");
+          sep.className = "menu-separator";
+          sep.setAttribute("role", "separator");
+          list.append(sep);
+        }
+        if (item.section) {
+          const h = document.createElement("div");
+          h.className = "menu-section";
+          h.textContent = item.section;
+          list.append(h);
+        }
       }
       const b = document.createElement("button");
       b.type = "button";
-      b.id = `${opts.id}-${item.command}`;
+      b.id = `${opts.id}-${item.key ?? item.command ?? index}`;
       b.className = "menu-item";
-      b.setAttribute("role", "menuitem");
-      b.disabled = !registry.isEnabled(item.command);
+      b.setAttribute("role", item.checked === undefined ? "menuitem" : "menuitemradio");
+      if (item.checked !== undefined) b.setAttribute("aria-checked", String(item.checked));
+      b.disabled = item.command ? !registry.isEnabled(item.command) : false;
+      if (item.checked !== undefined) {
+        const mark = document.createElement("span");
+        mark.className = "menu-check";
+        if (item.checked) mark.append(createElement(Check, { width: 14, height: 14 }));
+        b.append(mark);
+      }
       const label = document.createElement("span");
-      label.textContent = item.label ?? cmd.label;
+      label.className = "menu-label";
+      label.textContent = item.label ?? cmd?.label ?? "";
       b.append(label);
-      if (cmd.shortcut) {
+      if (cmd?.shortcut) {
         const k = document.createElement("span");
         k.className = "menu-shortcut";
         k.textContent = formatShortcut(cmd.shortcut);
@@ -80,14 +121,20 @@ export function createMenu(parent: HTMLElement, registry: CommandRegistry, items
       }
       b.addEventListener("click", () => {
         close();
-        void registry.run(item.command);
+        if (item.command) void registry.run(item.command);
+        else item.run?.();
       });
       list.append(b);
-    }
+    });
   };
 
-  button.addEventListener("click", () => {
+  button.addEventListener("click", async () => {
     if (!list.hidden) return close();
+    try {
+      await opts.beforeOpen?.();
+    } catch {
+      /* a stale list is better than no menu */
+    }
     render();
     list.hidden = false;
     button.setAttribute("aria-expanded", "true");
@@ -105,5 +152,5 @@ export function createMenu(parent: HTMLElement, registry: CommandRegistry, items
     },
     true,
   );
-  return { button, close };
+  return { button, close, setIcon };
 }

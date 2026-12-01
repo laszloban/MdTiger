@@ -35,7 +35,8 @@ describe("shortcuts", () => {
 
   it("all follow the keyboard-layout rules (parseShortcut throws on Ctrl+Alt and on ` [ ] \\)", () => {
     for (const s of all) expect(() => parseShortcut(s)).not.toThrow();
-    for (const s of formatting) expect(s).not.toMatch(/Alt/);
+    // Plain Alt+digit (headings, S08-03) is fine; Ctrl+Alt is AltGr and parseShortcut refuses it.
+    for (const s of formatting) expect(s).not.toMatch(/(Mod|Ctrl)-.*Alt|Alt-.*(Mod|Ctrl)/);
   });
 
   it("formatting command ids are unique", () => {
@@ -57,5 +58,15 @@ describe("shortcuts", () => {
     // Hungarian layout: Shift+8 gives "(" but the physical key is Digit8.
     expect(registry.find(ev({ key: "(", code: "Digit8", ctrlKey: true, shiftKey: true }))?.id).toBe("format.bullet");
     expect(registry.find(ev({ key: "Enter", code: "Enter", ctrlKey: true }))?.id).toBe("format.toggleTask");
+    // Headings: Alt+1 to 6 and Alt+0 by physical key; AltGr (Ctrl+Alt) and Ctrl+Shift+3 (zoom "+" on a Hungarian layout) are not theirs.
+    expect(registry.find(ev({ key: "1", code: "Digit1", altKey: true }))?.id).toBe("format.heading1");
+    expect(registry.find(ev({ key: "6", code: "Digit6", altKey: true }))?.id).toBe("format.heading6");
+    // Alt+0 is matched by the typed character: the Hungarian 0 key has code Backquote, and code Digit0 types "ö" there.
+    expect(registry.find(ev({ key: "0", code: "Backquote", altKey: true }))?.id).toBe("format.paragraph");
+    expect(registry.find(ev({ key: "0", code: "Digit0", altKey: true }))?.id).toBe("format.paragraph");
+    expect(registry.find(ev({ key: "0", code: "Numpad0", altKey: true }))?.id).toBe("format.paragraph");
+    expect(registry.find(ev({ key: "ö", code: "Digit0", altKey: true }))).toBeUndefined();
+    expect(registry.find(ev({ key: "~", code: "Digit1", altKey: true, ctrlKey: true }))).toBeUndefined();
+    expect(registry.find(ev({ key: "+", code: "Digit3", ctrlKey: true, shiftKey: true }))).toBeUndefined();
   });
 });

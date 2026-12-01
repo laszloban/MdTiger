@@ -1,0 +1,64 @@
+/* Built-in rendering style "compact": smaller type and tighter spacing for dense technical documents. */
+@layer render {
+  :root[data-style="compact"] .rendered {
+    font-size: calc(var(--font-size-content) * var(--zoom) * 0.9);
+    line-height: 1.45;
+  }
+  :root[data-style="compact"] .rendered p,
+  :root[data-style="compact"] .rendered ul,
+  :root[data-style="compact"] .rendered ol,
+  :root[data-style="compact"] .rendered blockquote,
+  :root[data-style="compact"] .rendered pre,
+  :root[data-style="compact"] .rendered .code-block,
+  :root[data-style="compact"] .rendered .mermaid-block,
+  :root[data-style="compact"] .rendered .table-wrap,
+  :root[data-style="compact"] .rendered details {
+    margin-bottom: 0.6em;
+  }
+  :root[data-style="compact"] .rendered h1,
+  :root[data-style="compact"] .rendered h2,
+  :root[data-style="compact"] .rendered h3,
+  :root[data-style="compact"] .rendered h4,
+  :root[data-style="compact"] .rendered h5,
+  :root[data-style="compact"] .rendered h6 {
+    font-weight: 650;
+    margin-top: 1em;
+    margin-bottom: 0.4em;
+  }
+  :root[data-style="compact"] .rendered h1 {
+    font-size: 1.7em;
+    padding-bottom: 0.2em;
+    border-bottom: 1px solid var(--border);
+  }
+  :root[data-style="compact"] .rendered h2 {
+    font-size: 1.4em;
+    padding-bottom: 0.15em;
+    border-bottom: 1px solid var(--border);
+  }
+  :root[data-style="compact"] .rendered h3 {
+    font-size: 1.2em;
+  }
+  :root[data-style="compact"] .rendered h4 {
+    font-size: 1.1em;
+  }
+  :root[data-style="compact"] .rendered h5 {
+    font-size: 1em;
+  }
+  :root[data-style="compact"] .rendered h6 {
+    font-size: 0.9em;
+    color: var(--fg-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  :root[data-style="compact"] .rendered th,
+  :root[data-style="compact"] .rendered td {
+    padding: 3px 8px;
+  }
+  :root[data-style="compact"] .rendered pre {
+    padding: 8px 10px;
+  }
+  :root[data-style="compact"] .rendered ul,
+  :root[data-style="compact"] .rendered ol {
+    padding-left: 1.6em;
+  }
+}

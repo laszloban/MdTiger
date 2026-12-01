@@ -8,6 +8,7 @@ import { log } from "./log";
 
 export type ThemeSetting = "system" | "light" | "dark";
 export type ModeSetting = "rendered" | "source" | "split";
+export type WidthModeSetting = "fixed" | "tables" | "full";
 
 export interface Settings {
   theme: ThemeSetting;
@@ -21,6 +22,20 @@ export interface Settings {
   "editor.lineNumbers": boolean;
   /** Wrap long lines in code blocks of the rendered view instead of scrolling them (FR-CODE-05). */
   "code.wrap": boolean;
+  /** Rendering style: "github", "document", "compact" or "custom:<file name without .css>" (FR-STYLE-03/04). */
+  style: string;
+  /** Body font family of the rendered view; empty means the default. */
+  "font.body": string;
+  /** Monospace font family (code, source editor). */
+  "font.mono": string;
+  /** Body font size in px (rendered view; the source editor scales with it). */
+  "font.size": number;
+  /** Content width in px of the rendered view (FR-STYLE-05). */
+  "content.width": number;
+  /** Rendered width mode, one for the whole app (FR-STYLE-06). */
+  "content.widthMode": WidthModeSetting;
+  /** Content zoom in percent, 50 to 300 (FR-STYLE-05). */
+  zoom: number;
   /** Experimental live preview in the source editor (needs a reload; no UI). */
   "experimental.livePreview": boolean;
 }
@@ -33,16 +48,33 @@ export const DEFAULTS: Readonly<Settings> = {
   "split.ratio": 0.5,
   "editor.lineNumbers": false,
   "code.wrap": false,
+  style: "github",
+  "font.body": "Segoe UI",
+  "font.mono": "Cascadia Mono, Consolas",
+  "font.size": 16,
+  "content.width": 800,
+  "content.widthMode": "fixed",
+  zoom: 100,
   "experimental.livePreview": false,
 };
 
 const THEMES: readonly string[] = ["system", "light", "dark"];
 const MODES: readonly string[] = ["rendered", "source", "split"];
+const WIDTH_MODES: readonly string[] = ["fixed", "tables", "full"];
+export const ZOOM_MIN = 50;
+export const ZOOM_MAX = 300;
+
+const inRange = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 
 /** Whether a value read from the file is acceptable for this key. */
 function valid(key: keyof Settings, value: unknown): boolean {
   if (key === "theme") return typeof value === "string" && THEMES.includes(value);
   if (key === "defaultMode") return typeof value === "string" && MODES.includes(value);
+  if (key === "content.widthMode") return typeof value === "string" && WIDTH_MODES.includes(value);
+  if (key === "zoom") return inRange(value, ZOOM_MIN, ZOOM_MAX);
+  if (key === "font.size") return inRange(value, 8, 40);
+  if (key === "content.width") return inRange(value, 320, 4000);
+  if (key === "style") return typeof value === "string" && value.length > 0;
   if (key === "split.ratio") return typeof value === "number" && value >= 0.15 && value <= 0.85;
   if (key === "outline.width") return typeof value === "number" && Number.isFinite(value) && value > 0;
   return typeof value === typeof DEFAULTS[key];

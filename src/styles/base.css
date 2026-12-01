@@ -1,15 +1,7 @@
-/* All colors are custom properties. One light set for now; S08 adds the dark
-   set and the theme switch. No hard-coded colors in components. */
+/* All colors come from tokens.css (light and dark sets); nothing in this file
+   may hard-code a color (checked by colors.test.ts). */
 :root {
-  --accent: #d9731f;
-  --bg: #ffffff;
-  --bg-chrome: #f4f4f5;
-  --bg-sidebar: #f9f9fa;
-  --fg: #1f2328;
-  --fg-muted: #6b7280;
-  --border: #dcdfe3;
-
-  --font-ui: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-ui:"Segoe UI", system-ui, -apple-system, sans-serif;
   --font-size-ui: 13px;
   --toolbar-height: 36px;
   --tabs-height: 32px;
@@ -261,7 +253,7 @@ body {
   margin: 0;
 }
 
-kbd {
+kbd:not(.rendered kbd) {
   font: 12px var(--font-ui);
   padding: 1px 6px;
   border: 1px solid var(--border);
@@ -285,13 +277,6 @@ kbd {
 }
 
 /* ---------------------------------------------------------------- S02 */
-:root {
-  --bg-tab-active: #ffffff;
-  --bg-hover: rgba(0, 0, 0, 0.07);
-  --overlay: rgba(0, 0, 0, 0.35);
-  --shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
-}
-
 .icon-button {
   display: inline-flex;
   align-items: center;
@@ -421,8 +406,8 @@ kbd {
 }
 .cm-scroller {
   overflow: auto;
-  font-family: Consolas, "Cascadia Mono", monospace;
-  font-size: 14px;
+  /* The font family comes from --font-mono (settings font.mono); the size follows font.size and the zoom. */
+  font-size: calc(var(--font-size-content) * 0.875 * var(--zoom));
   line-height: 1.5;
 }
 .cm-content {
@@ -452,7 +437,7 @@ kbd {
 #dialog button.primary {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--bg);
+  color: var(--fg-on-accent);
 }
 
 /* Dialog and toast */
@@ -502,24 +487,7 @@ kbd {
 
 /* ---------------------------------------------------------------- S03 */
 :root {
-  --font-mono: Consolas, "Cascadia Mono", "Courier New", monospace;
-  --bg-active-line: rgba(0, 0, 0, 0.04);
-  --bg-find-match: rgba(217, 115, 31, 0.28);
-  --bg-find-current: rgba(217, 115, 31, 0.6);
-  --danger: #c0392b;
-
-  /* Source highlighting (@lezer/highlight classHighlighter); S08 themes these. */
-  --tok-heading: #0b5394;
-  --tok-keyword: #a626a4;
-  --tok-string: #2e7d32;
-  --tok-number: #b35c00;
-  --tok-comment: #6b7280;
-  --tok-meta: #6b7280;
-  --tok-link: #0b66c3;
-  --tok-name: #1f2328;
-  --tok-type: #0b7285;
-  --tok-property: #8a3b12;
-  --tok-operator: #1f2328;
+  --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
 }
 
 .cm-scroller {
@@ -541,12 +509,12 @@ kbd {
   background: var(--bg-find-current);
 }
 .cm-selectionBackground {
-  background: rgba(60, 130, 220, 0.3) !important;
+  background: var(--bg-selection) !important;
 }
 
 .tok-heading {
   color: var(--tok-heading);
-  font-weight: 600;
+  font-weight: 700;
 }
 .tok-h1 { font-size: 1.3em; }
 .tok-h2 { font-size: 1.2em; }
@@ -674,10 +642,10 @@ kbd {
 
 /* ---------------------------------------------------------------- S04 */
 :root {
-  --fg-on-accent: #ffffff;
-  --bg-code: #f3f4f6;
-  --bg-zebra: #f8f9fa;
+  /* Content settings (settings.ts keys font.*, content.*, zoom; set by src/ui/appearance.ts). */
   --render-width: 800px;
+  --zoom: 1;
+  --font-size-content: 16px;
   --font-body: "Segoe UI", system-ui, -apple-system, sans-serif;
   --split-gap: 6px;
 }
@@ -780,6 +748,9 @@ kbd {
   }
 }
 
+/* Everything the reader sees inside the document sits in the "render" layer, together with the
+   built-in styles (render/*.css): unlayered custom styles always win over it (FR-STYLE-04). */
+@layer render {
 /* Rendered view */
 .rendered-pane {
   height: 100%;
@@ -790,16 +761,39 @@ kbd {
   container-type: size;
 }
 .rendered-doc {
-  max-width: var(--render-width);
+  /* Width: the content width setting scaled by the zoom (S08). Full width ignores it (below). */
+  max-width: calc(var(--render-width) * var(--zoom));
   margin: 0 auto;
   /* A full pane height under the last line, so that an outline or anchor jump can put even the last
      heading at the top of the view (S05-04). */
   padding: 24px 28px max(64px, 100cqh);
-  font: 16px / 1.65 var(--font-body);
+  font-family: var(--font-body);
+  font-size: calc(var(--font-size-content) * var(--zoom));
+  line-height: 1.65;
   overflow-wrap: break-word;
 }
 .rendered-doc > :first-child {
   margin-top: 0;
+}
+
+/* Rendered width mode (FR-STYLE-06): set as data-width-mode on the .rendered-pane, a size container,
+   so 100cqw is the pane width and a resize needs no code. */
+.rendered-pane[data-width-mode="full"] .rendered-doc {
+  max-width: none;
+}
+.rendered-pane[data-width-mode="tables"] .rendered-doc .table-wrap {
+  /* As wide as the table, never narrower than the text column, never wider than the pane minus the
+     side padding (56px); centred on the column (= the pane for top-level tables). A wider table scrolls. */
+  width: max-content;
+  min-width: 100%;
+  max-width: max(100%, calc(100cqw - 56px));
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.rendered-pane[data-width-mode="tables"] .rendered-doc :is(li, blockquote, details) .table-wrap {
+  /* Inside an indented block the column is off-centre: keep clear of the pane edge. */
+  max-width: max(100%, calc(100cqw - 56px - 8em));
 }
 .rendered-doc h1,
 .rendered-doc h2,
@@ -809,30 +803,6 @@ kbd {
 .rendered-doc h6 {
   margin: 1.5em 0 0.6em;
   line-height: 1.25;
-  font-weight: 650;
-}
-.rendered-doc h1 {
-  font-size: 2em;
-  padding-bottom: 0.3em;
-  border-bottom: 1px solid var(--border);
-}
-.rendered-doc h2 {
-  font-size: 1.5em;
-  padding-bottom: 0.25em;
-  border-bottom: 1px solid var(--border);
-}
-.rendered-doc h3 {
-  font-size: 1.25em;
-}
-.rendered-doc h4 {
-  font-size: 1.05em;
-}
-.rendered-doc h5 {
-  font-size: 0.95em;
-}
-.rendered-doc h6 {
-  font-size: 0.9em;
-  color: var(--fg-muted);
 }
 .rendered-doc p,
 .rendered-doc ul,
@@ -1079,9 +1049,9 @@ kbd {
 .rendered-doc .mermaid-error {
   margin: 0 0 8px;
   padding: 8px 12px;
-  color: #b3261e;
-  background: rgba(179, 38, 30, 0.08);
-  border: 1px solid rgba(179, 38, 30, 0.35);
+  color: var(--danger);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
   border-radius: 6px;
   font-size: 0.9em;
   white-space: pre-wrap;
@@ -1129,6 +1099,8 @@ kbd {
 }
 .tok-meta {
   color: var(--tok-meta);
+}
+
 }
 
 /* Section folding in the rendered view (FR-NAV-09): the chevron sits left of each top-level heading. */
@@ -1359,4 +1331,57 @@ kbd {
 }
 .tp-go:hover:not(:disabled) {
   background: var(--bg-hover);
+}
+
+/* ---------------------------------------------------------------- S08: themes, styles, width mode */
+.menu-section {
+  padding: 6px 10px 2px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.menu-right {
+  left: auto;
+  right: 0;
+}
+.menu-item .menu-label {
+  flex: 1;
+}
+.menu-check {
+  flex: none;
+  display: inline-flex;
+  width: 14px;
+  margin-left: -4px;
+  margin-right: -12px;
+  color: var(--accent-text);
+}
+.menu-item[role="menuitemradio"] .menu-label {
+  margin-left: 4px;
+}
+.menu-item[role="menuitem"] .menu-label {
+  flex: 1;
+}
+
+/* The view controls sit at the right end of the toolbar. */
+#view-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+}
+#width-switch {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.width-button {
+  padding: 0 7px;
+}
+:focus-visible {
+  outline-color: var(--focus-ring);
 }

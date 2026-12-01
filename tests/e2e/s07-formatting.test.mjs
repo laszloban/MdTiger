@@ -114,9 +114,9 @@ describe("S07 formatting toolbar and table tools", () => {
     await run("a word b", { select: "word" }, "Ctrl+Shift+C", "a `word` b");
     await run("a word b", { select: "word" }, "Ctrl+K", "a [word](url) b");
     await run("line", { caretAfter: "line" }, "Ctrl+Shift+K", "```\nline\n```");
-    await run("title", { caretAfter: "title" }, "Ctrl+Shift+1", "# title");
-    await run("title", { caretAfter: "title" }, "Ctrl+Shift+3", "### title");
-    await run("# title", { caretAfter: "title" }, "Ctrl+Shift+0", "title");
+    await run("title", { caretAfter: "title" }, "Alt+1", "# title");
+    await run("title", { caretAfter: "title" }, "Alt+3", "### title");
+    await run("# title", { caretAfter: "title" }, "Alt+0", "title");
     await run("item", { caretAfter: "item" }, "Ctrl+Shift+9", "- [ ] item");
     await run("said", { caretAfter: "said" }, "Ctrl+Shift+Q", "> said");
     // Ctrl+Shift+K inside a block removes the fences again.
@@ -224,7 +224,7 @@ describe("S07 formatting toolbar and table tools", () => {
     for (const id of [...OFF, "fmt-code"]) assert.equal(await disabled(app, id), true, `${id} in a fence`);
     assert.equal(await disabled(app, "fmt-codeblock"), false, "Code block stays on");
     assert.equal(await pressed(app, "fmt-codeblock"), "true");
-    for (const combo of ["Ctrl+B", "Ctrl+I", "Ctrl+Shift+X", "Ctrl+K", "Ctrl+Shift+8", "Ctrl+Shift+Q", "Ctrl+Shift+1", "Ctrl+Shift+C"]) {
+    for (const combo of ["Ctrl+B", "Ctrl+I", "Ctrl+Shift+X", "Ctrl+K", "Ctrl+Shift+8", "Ctrl+Shift+Q", "Alt+1", "Ctrl+Shift+C"]) {
       await app.key(combo);
       assert.equal(await text(app), fenced, `${combo} in a fence changes nothing`);
     }

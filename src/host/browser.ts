@@ -72,6 +72,16 @@ export function createBrowserHost(): Host {
       window.open(url, "_blank", "noopener");
     },
     async openPath() {},
+    setWindowTheme() {},
+    async stylesDir() {
+      return "";
+    },
+    async stylesList() {
+      return [];
+    },
+    async styleRead() {
+      return null;
+    },
     log(level, message) {
       console[level](`[mdtiger] ${message}`);
     },

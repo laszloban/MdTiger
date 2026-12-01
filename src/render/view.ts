@@ -101,7 +101,7 @@ export class RenderedView {
     this.el.className = "rendered-pane";
     this.el.tabIndex = -1;
     this.doc = document.createElement("div");
-    this.doc.className = "rendered-doc";
+    this.doc.className = "rendered-doc rendered";
     this.el.append(this.doc);
     // A link in the document never navigates the window itself (that would replace the whole app page);
     // following it is up to RichContent (links.ts).

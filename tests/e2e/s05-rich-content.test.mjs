@@ -333,6 +333,9 @@ describe("S05 rich content", () => {
 
     // Tick the first box.
     await app.eval(`document.querySelectorAll('.task-box')[0].scrollIntoView({ block: 'center' })`);
+    // Images above the box load a moment later and push it down: click only when the layout has settled.
+    await app.waitFor(`document.querySelectorAll('.image-loaded').length >= 2`);
+    await app.eval(`document.querySelectorAll('.task-box')[0].scrollIntoView({ block: 'center' })`);
     const scrollBefore = await app.eval(`${pane}.scrollTop`);
     await app.click(".task-box");
     assert.equal(await app.eval(`document.querySelectorAll('.task-box')[0].checked`), true, "optimistic: ticked at once");

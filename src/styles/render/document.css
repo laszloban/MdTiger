@@ -1,0 +1,65 @@
+/* Built-in rendering style "document": serif body, wider margins, print-like spacing.
+   Never adds heading numbers. A font chosen in the settings (font.body) replaces the serif
+   (appearance.ts sets --font-body-doc then). */
+@layer render {
+  :root[data-style="document"] .rendered {
+    font-family: var(--font-body-doc, Georgia, "Times New Roman", serif);
+    font-size: calc(var(--font-size-content) * var(--zoom) * 1.0625);
+    line-height: 1.75;
+    padding-left: 56px;
+    padding-right: 56px;
+  }
+  :root[data-style="document"] .rendered p,
+  :root[data-style="document"] .rendered ul,
+  :root[data-style="document"] .rendered ol,
+  :root[data-style="document"] .rendered blockquote {
+    margin-bottom: 1.15em;
+  }
+  :root[data-style="document"] .rendered p {
+    text-align: justify;
+    hyphens: auto;
+  }
+  :root[data-style="document"] .rendered h1,
+  :root[data-style="document"] .rendered h2,
+  :root[data-style="document"] .rendered h3,
+  :root[data-style="document"] .rendered h4,
+  :root[data-style="document"] .rendered h5,
+  :root[data-style="document"] .rendered h6 {
+    font-weight: 600;
+    margin-top: 1.8em;
+    margin-bottom: 0.7em;
+  }
+  :root[data-style="document"] .rendered h1 {
+    font-size: 2.1em;
+    color: var(--accent-text);
+    padding-bottom: 0.25em;
+    border-bottom: 2px solid var(--accent-text);
+  }
+  :root[data-style="document"] .rendered h2 {
+    font-size: 1.7em;
+    padding-bottom: 0.2em;
+    border-bottom: 1px solid var(--border);
+  }
+  :root[data-style="document"] .rendered h3 {
+    font-size: 1.35em;
+  }
+  :root[data-style="document"] .rendered h4 {
+    font-size: 1.15em;
+    font-style: italic;
+  }
+  :root[data-style="document"] .rendered h5 {
+    font-size: 1em;
+    font-style: italic;
+    font-weight: 500;
+  }
+  :root[data-style="document"] .rendered h6 {
+    font-size: 0.9em;
+    font-weight: 500;
+    color: var(--fg-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  :root[data-style="document"] .rendered blockquote {
+    font-style: italic;
+  }
+}

@@ -1,11 +1,15 @@
 // Bootstrap only: pick the host, load settings, build the layout, wire the
 // workspace, report ready.
 
+import "./styles/tokens.css";
 import "./styles/base.css";
+import "./styles/render/github.css";
+import "./styles/render/document.css";
+import "./styles/render/compact.css";
 import { commands } from "./core/commands";
 import { installLogging, log } from "./core/log";
 import { isMarkdownPath, fileName } from "./core/paths";
-import { SettingsStore } from "./core/settings";
+import { SettingsStore, ZOOM_MAX, ZOOM_MIN, type ThemeSetting, type WidthModeSetting } from "./core/settings";
 import { Workspace, type CloseChoice } from "./core/workspace";
 import { SourceFindBackend } from "./editor/find";
 import { applyFormat, type FormatHost, registerFormatCommands } from "./editor/formatCommands";
@@ -24,12 +28,17 @@ import { mountOutline } from "./outline/outline";
 import { foldAllSections, foldSectionAt, toggleSectionOfHeading, unfoldAllSections, unfoldSectionAt } from "./editor/folding";
 import { followLink } from "./render/links";
 import { RichContent } from "./render/rich";
-import { mermaidLoaded } from "./render/mermaid";
+import { mermaidLoaded, setMermaidThemeSource } from "./render/mermaid";
+import { Monitor, Moon, SlidersHorizontal, Sun, type IconNode } from "lucide";
+import { mountAppearance } from "./ui/appearance";
+import { mountTheme } from "./ui/theme";
+import { mountWidthSwitch, WIDTH_INFO } from "./ui/widthSwitch";
+import { stepZoom, zoomKeyAction } from "./ui/zoom";
 import { taskToggleChange } from "./render/tasks";
 import type { Doc } from "./core/doc";
 import type { Mode } from "./core/doc";
 import { buildLayout } from "./ui/layout";
-import { createMenu } from "./ui/menu";
+import { createMenu, type MenuItem } from "./ui/menu";
 import { mountTabs } from "./ui/tabs";
 import { mountViews } from "./ui/views";
 
@@ -39,6 +48,12 @@ async function main(): Promise<void> {
 
   const settings = new SettingsStore(host);
   await settings.load();
+
+  // The theme and the look of the content come first, before anything is built or painted (FR-STYLE-01).
+  const theme = mountTheme(settings, host);
+  setMermaidThemeSource(() => (theme.effective() === "dark" ? "dark" : "default"));
+  const appearance = mountAppearance(settings, host);
+  await appearance.apply();
 
   const layout = buildLayout(document.getElementById("app")!, settings);
   const testMode = await host.testMode();
@@ -86,6 +101,7 @@ async function main(): Promise<void> {
     host,
     followLink: follow,
     attachRendered(doc) {
+      doc.rendered.el.dataset.widthMode = settings.get("content.widthMode");
       doc.rich = new RichContent(doc.rendered, {
         host,
         docPath: () => doc.path,
@@ -186,7 +202,100 @@ async function main(): Promise<void> {
   });
   commands.attach(document);
 
-  createMenu(layout.toolbar, commands, [
+  // ---- themes, styles, width mode, zoom (S08): commands first, the toolbar group is mounted after the formatting group
+  /** Runs `change` and keeps the block at the top of the rendered view at the top (the text re-flows). */
+  const keepReadingPosition = (change: () => void) => {
+    const d = ws.active;
+    const view = d && d.mode !== "source" ? d.rendered : null;
+    const pos = view ? view.topSourcePos() : 0;
+    const anchor = view?.elementAt(pos) ?? null;
+    const paneTop = () => view!.el.getBoundingClientRect().top;
+    const offset = anchor ? anchor.getBoundingClientRect().top - paneTop() : 0;
+    change();
+    if (!view) return;
+    // The block that was at the top stays exactly where it was on screen.
+    const again = view.elementAt(pos);
+    if (again && anchor) view.el.scrollTop += again.getBoundingClientRect().top - paneTop() - offset;
+  };
+  const setTheme = (t: ThemeSetting) => () => settings.set("theme", t);
+  commands.register({ id: "theme.light", label: "Light theme", run: setTheme("light") });
+  commands.register({ id: "theme.dark", label: "Dark theme", run: setTheme("dark") });
+  commands.register({ id: "theme.system", label: "Follow system theme", run: setTheme("system") });
+  const setWidthMode = (m: WidthModeSetting) => keepReadingPosition(() => settings.set("content.widthMode", m));
+  for (const w of WIDTH_INFO) commands.register({ id: w.command, label: w.label, run: () => setWidthMode(w.mode) });
+  commands.register({
+    id: "view.width.cycle",
+    label: "Cycle rendered width",
+    run: () => setWidthMode(WIDTH_INFO[(WIDTH_INFO.findIndex((w) => w.mode === settings.get("content.widthMode")) + 1) % WIDTH_INFO.length].mode),
+  });
+  const applyWidthMode = () => {
+    for (const d of ws.docs) d.rendered.el.dataset.widthMode = settings.get("content.widthMode");
+  };
+  settings.onChange("content.widthMode", applyWidthMode);
+  const setStyle = (id: string) => () => settings.set("style", id);
+  for (const s of ["github", "document", "compact"]) commands.register({ id: `style.${s}`, label: `Rendering style: ${s}`, run: setStyle(s) });
+  commands.register({
+    id: "style.openFolder",
+    label: "Open styles folder",
+    run: async () => opener.openPath(await host.stylesDir()),
+  });
+  appearance.onMissing((name) => layout.setStatus(`Style ${name} not found, using GitHub`));
+  theme.onApplied(() => {
+    for (const d of ws.docs) d.rich?.rerenderDiagrams(); // FR-MERMAID-04
+  });
+  // Zoom: Ctrl+Plus / Minus / 0 by typed character (Hungarian layout), numpad keys, Ctrl+wheel.
+  const setZoom = (n: number) => {
+    const z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, n));
+    keepReadingPosition(() => settings.set("zoom", z));
+    layout.setStatus(`Zoom ${z}%`, 1500);
+  };
+  commands.register({ id: "view.zoomIn", label: "Zoom in", run: () => setZoom(stepZoom(settings.get("zoom"), 1)) });
+  commands.register({ id: "view.zoomOut", label: "Zoom out", run: () => setZoom(stepZoom(settings.get("zoom"), -1)) });
+  commands.register({ id: "view.zoomReset", label: "Reset zoom", run: () => setZoom(100) });
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      const action = e.isComposing ? null : zoomKeyAction(e);
+      if (!action) return;
+      e.preventDefault();
+      e.stopPropagation(); // before the command dispatcher: Ctrl+Shift+3 is "+" on a Hungarian layout (headings are Alt+digit)
+      void commands.run(action === "in" ? "view.zoomIn" : action === "out" ? "view.zoomOut" : "view.zoomReset");
+    },
+    true,
+  );
+  document.addEventListener(
+    "wheel",
+    (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      void commands.run(e.deltaY < 0 ? "view.zoomIn" : "view.zoomOut");
+    },
+    { passive: false, capture: true },
+  );
+
+  let styleChoices = await appearance.styles();
+  const refreshStyles = async () => void (styleChoices = await appearance.styles());
+  const THEME_ITEMS = [
+    { setting: "light" as const, label: "Light", icon: Sun },
+    { setting: "dark" as const, label: "Dark", icon: Moon },
+    { setting: "system" as const, label: "Follow system", icon: Monitor },
+  ];
+  const themeItems = (): MenuItem[] =>
+    THEME_ITEMS.map((t, i) => ({ command: `theme.${t.setting}`, key: t.setting, label: t.label, checked: settings.get("theme") === t.setting, section: i === 0 ? "Theme" : undefined }));
+  const viewItems = (withTheme = true): MenuItem[] => [
+    ...(withTheme ? themeItems() : []),
+    ...styleChoices.map((s, i) => ({
+      key: `style-${s.id}`,
+      label: s.label,
+      run: () => settings.set("style", s.id),
+      checked: appearance.current() === s.id,
+      section: i === 0 ? "Rendering style" : undefined,
+    })),
+    ...WIDTH_INFO.map((w, i) => ({ command: w.command, key: `width-${w.mode}`, checked: settings.get("content.widthMode") === w.mode, section: i === 0 ? "Rendered width" : undefined })),
+    { command: "style.openFolder", key: "open-styles", label: "Open styles folder", separator: true },
+  ];
+
+  createMenu(layout.toolbar, commands, () => [
     { command: "file.new" },
     { command: "file.open" },
     { command: "file.save", separator: true },
@@ -194,8 +303,9 @@ async function main(): Promise<void> {
     { command: "tab.close", separator: true },
     { command: "tab.closeOthers" },
     { command: "tab.closeAll" },
+    ...viewItems(),
     { command: "app.about", separator: true },
-  ], { id: "app-menu", label: "Menu" });
+  ], { id: "app-menu", label: "Menu", beforeOpen: refreshStyles });
 
   // ---- modes (S04): the switch in the toolbar, the panes it drives, the shortcuts
   const modeSwitch = mountModeSwitch(layout.toolbar, (m) => {
@@ -263,6 +373,33 @@ async function main(): Promise<void> {
   ws.onChange(scheduleFormatSync);
   ws.onSelection(scheduleFormatSync);
 
+  // ---- the view controls at the right end of the toolbar (S08): width switch, theme menu, view menu
+  const viewBar = document.createElement("div");
+  viewBar.id = "view-bar";
+  layout.toolbar.append(viewBar);
+  const widthSwitch = mountWidthSwitch(viewBar, setWidthMode);
+  const syncWidthSwitch = () => widthSwitch.sync(settings.get("content.widthMode"), !!ws.active && ws.active.mode !== "source");
+  ws.onChange(syncWidthSwitch);
+  settings.onChange("content.widthMode", syncWidthSwitch);
+  syncWidthSwitch();
+  const themeIcon = (): IconNode => THEME_ITEMS.find((t) => t.setting === settings.get("theme"))!.icon;
+  const themeMenu = createMenu(viewBar, commands, themeItems, { id: "theme-menu", label: "Theme", icon: themeIcon(), alignRight: true });
+  const syncThemeButton = () => {
+    const t = THEME_ITEMS.find((i) => i.setting === settings.get("theme"))!;
+    themeMenu.setIcon(t.icon);
+    themeMenu.button.title = `Theme: ${t.label}`;
+    themeMenu.button.dataset.theme = t.setting;
+  };
+  settings.onChange("theme", syncThemeButton);
+  syncThemeButton();
+  createMenu(viewBar, commands, () => viewItems(false), {
+    id: "view-menu",
+    label: "View",
+    icon: SlidersHorizontal,
+    alignRight: true,
+    beforeOpen: refreshStyles,
+  });
+
   // ---- host events: second instance, drag and drop, window close
   const handleHostEvent = (e: HostEvent) => {
     log.info(`host event: ${e.type} ${e.path}`);
@@ -300,6 +437,8 @@ async function main(): Promise<void> {
     handle.testHooks = overrides;
     handle.outline = outline;
     handle.opened = opened;
+    handle.theme = theme;
+    handle.appearance = appearance;
     handle.mermaidLoaded = mermaidLoaded;
     // Simulates a host event (a drop or a second instance) without the OS.
     handle.emitHostEvent = handleHostEvent;

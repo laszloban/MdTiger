@@ -1,0 +1,41 @@
+/* Built-in rendering style "github" (the default): close to GitHub's Markdown look.
+   Scoped to :root[data-style="github"]; theme.ts / appearance.ts set the attribute. Colours only
+   from tokens.css. Everything sits in the "render" layer so that custom styles win (FR-STYLE-04). */
+@layer render {
+  :root[data-style="github"] .rendered h1,
+  :root[data-style="github"] .rendered h2,
+  :root[data-style="github"] .rendered h3,
+  :root[data-style="github"] .rendered h4,
+  :root[data-style="github"] .rendered h5,
+  :root[data-style="github"] .rendered h6 {
+    font-weight: 650;
+    margin-top: 1.5em;
+    margin-bottom: 0.6em;
+  }
+  :root[data-style="github"] .rendered h1 {
+    font-size: 2em;
+    font-weight: 700;
+    padding-bottom: 0.3em;
+    border-bottom: 1px solid var(--border);
+  }
+  :root[data-style="github"] .rendered h2 {
+    font-size: 1.6em;
+    padding-bottom: 0.25em;
+    border-bottom: 1px solid var(--border);
+  }
+  :root[data-style="github"] .rendered h3 {
+    font-size: 1.3em;
+  }
+  :root[data-style="github"] .rendered h4 {
+    font-size: 1.15em;
+  }
+  :root[data-style="github"] .rendered h5 {
+    font-size: 1em;
+  }
+  :root[data-style="github"] .rendered h6 {
+    font-size: 0.9em;
+    color: var(--fg-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+}

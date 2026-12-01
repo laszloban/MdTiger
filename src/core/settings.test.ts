@@ -137,3 +137,33 @@ describe("SettingsStore", () => {
     expect(writes).toHaveLength(1);
   });
 });
+
+describe("S08 settings", () => {
+  it("has the documented defaults", () => {
+    expect(DEFAULTS.style).toBe("github");
+    expect(DEFAULTS["content.width"]).toBe(800);
+    expect(DEFAULTS["content.widthMode"]).toBe("fixed");
+    expect(DEFAULTS["font.size"]).toBe(16);
+    expect(DEFAULTS.zoom).toBe(100);
+  });
+
+  it("refuses out-of-range and unknown values", async () => {
+    const { host } = fakeHost({ zoom: 500, "content.widthMode": "huge", "font.size": 2, "content.width": 10, style: "" });
+    const s = new SettingsStore(host);
+    await s.load();
+    expect(s.get("zoom")).toBe(100);
+    expect(s.get("content.widthMode")).toBe("fixed");
+    expect(s.get("font.size")).toBe(16);
+    expect(s.get("content.width")).toBe(800);
+    expect(s.get("style")).toBe("github");
+  });
+
+  it("accepts valid values", async () => {
+    const { host } = fakeHost({ zoom: 150, "content.widthMode": "tables", style: "custom:big-headings", theme: "dark" });
+    const s = new SettingsStore(host);
+    await s.load();
+    expect(s.get("zoom")).toBe(150);
+    expect(s.get("content.widthMode")).toBe("tables");
+    expect(s.get("style")).toBe("custom:big-headings");
+  });
+});

@@ -74,7 +74,10 @@ export function parseShortcut(shortcut: string, isMac = false): ParsedShortcut {
   }
   if (out.ctrl && out.alt) throw new Error(`shortcut "${shortcut}": Ctrl+Alt is AltGr on some keyboard layouts`);
   if (FORBIDDEN_KEYS.has(keyToken)) throw new Error(`shortcut "${shortcut}": "${keyToken}" is not a plain key on every layout`);
-  if (/^[0-9]$/.test(keyToken)) out.codes = [`Digit${keyToken}`, `Numpad${keyToken}`];
+  // "@0": a digit matched by the typed character, for keys that sit elsewhere on other layouts (the Hungarian 0 is
+  // left of 1 and has code Backquote; code Digit0 types ö there).
+  if (/^@[0-9]$/.test(keyToken)) out.key = keyToken.slice(1);
+  else if (/^[0-9]$/.test(keyToken)) out.codes = [`Digit${keyToken}`, `Numpad${keyToken}`];
   else if (keyToken in PUNCTUATION_CODES) out.codes = [PUNCTUATION_CODES[keyToken]];
   else if (keyToken === "Space") out.codes = ["Space"];
   else if (keyToken.length === 1) out.key = keyToken.toLowerCase();

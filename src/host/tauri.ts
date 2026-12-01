@@ -44,6 +44,12 @@ export function createTauriHost(): Host {
     fileUrl: (path) => convertFileSrc(path),
     openUrl: (url) => openUrl(url),
     openPath: (path) => openPath(path),
+    setWindowTheme(theme) {
+      void invoke("set_window_theme", { theme }).catch(() => {});
+    },
+    stylesDir: () => invoke<string>("styles_dir"),
+    stylesList: () => invoke<{ name: string; mtime: number }[]>("styles_list"),
+    styleRead: (name) => invoke<{ css: string; mtime: number } | null>("style_read", { name }),
     ready(info) {
       void invoke("app_ready", { msSinceNavigation: info.msSinceNavigation });
     },

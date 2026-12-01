@@ -18,7 +18,7 @@ export interface Layout {
   emptyState: HTMLElement;
   status: HTMLElement;
   /** Shows a short non-blocking message in the status bar (clears itself). */
-  setStatus(text: string): void;
+  setStatus(text: string, ms?: number): void;
   /** Shows a non-blocking notification that goes away by itself. */
   notify(text: string): void;
   /** Shows or hides the empty state (shown while no document is open). */
@@ -104,12 +104,12 @@ export function buildLayout(host: HTMLElement, settings: Pick<SettingsStore, "ge
     content,
     emptyState,
     status,
-    setStatus(text) {
+    setStatus(text, ms = STATUS_MS) {
       status.textContent = text;
       if (statusTimer) clearTimeout(statusTimer);
       statusTimer = setTimeout(() => {
         if (status.textContent === text) status.textContent = "";
-      }, STATUS_MS);
+      }, ms);
     },
     notify(text) {
       toast.textContent = text;
