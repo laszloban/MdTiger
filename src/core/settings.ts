@@ -10,6 +10,11 @@ export type ThemeSetting = "system" | "light" | "dark";
 export type ModeSetting = "rendered" | "source" | "split";
 export type WidthModeSetting = "fixed" | "tables" | "full";
 
+/** The mode a new, empty document (Ctrl+N) opens in: you can't type in Rendered, so it becomes Split. */
+export function modeForNewDoc(defaultMode: ModeSetting): ModeSetting {
+  return defaultMode === "rendered" ? "split" : defaultMode;
+}
+
 export interface Settings {
   theme: ThemeSetting;
   "outline.visible": boolean;

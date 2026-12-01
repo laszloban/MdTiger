@@ -22,6 +22,7 @@ import {
   type DraftStore,
 } from "./drafts";
 import { log } from "./log";
+import { modeForNewDoc } from "./settings";
 import { fileName, samePath, withDefaultExtension } from "./paths";
 
 /** How long after the last change a draft is written. */
@@ -328,6 +329,8 @@ export class Workspace {
       untitledNo: ++this.untitledCount,
     });
     this.makeView(doc, draft?.text ?? "");
+    // Ctrl+N: an empty document is for typing, so it never starts in Rendered (session restore sets its own mode).
+    if (id === undefined) doc.mode = modeForNewDoc(doc.mode);
     if (draft?.text) doc.banner = { kind: "restored", text: "Unsaved changes restored" };
     this.docs.push(doc);
     this.activeId = doc.id;

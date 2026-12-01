@@ -68,6 +68,9 @@ prompt, About.
 - Sidebar visibility/width (S06), split ratio (S04) and last used mode
   (new tabs open in the last used mode when `defaultMode` is `"last"`) are
   already settings; make sure they survive restarts.
+- A new empty document (Ctrl+N) never opens in Rendered: with `defaultMode`
+  `rendered` it opens in Split (`modeForNewDoc`, added 2026-12-01 at the
+  user's request); Source and Split are kept. Keep this when adding `"last"`.
 
 ### 3.5 Recent files and last session (FR-FILE-07)
 

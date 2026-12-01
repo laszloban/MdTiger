@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULTS, SAVE_DELAY_MS, SettingsStore } from "./settings";
+import { DEFAULTS, SAVE_DELAY_MS, SettingsStore, modeForNewDoc } from "./settings";
 
 type Stored = Record<string, unknown> | null;
 
@@ -165,5 +165,13 @@ describe("S08 settings", () => {
     expect(s.get("zoom")).toBe(150);
     expect(s.get("content.widthMode")).toBe("tables");
     expect(s.get("style")).toBe("custom:big-headings");
+  });
+});
+
+describe("modeForNewDoc", () => {
+  it("opens a new document in Split instead of Rendered, otherwise in the default mode", () => {
+    expect(modeForNewDoc("rendered")).toBe("split");
+    expect(modeForNewDoc("split")).toBe("split");
+    expect(modeForNewDoc("source")).toBe("source");
   });
 });
