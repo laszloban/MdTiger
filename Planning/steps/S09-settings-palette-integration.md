@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Depends on** | S08 |
-| **Requirements** | FR-APP-01, FR-APP-02 (UI), FR-APP-03, FR-APP-04, FR-APP-05 (the prompt; registration is S12), FR-FILE-07, FR-CODE-09 (added 2026-12-01) |
+| **Requirements** | FR-APP-01, FR-APP-02 (UI), FR-APP-03, FR-APP-04, FR-APP-05 (the prompt; registration is S12), FR-FILE-07, FR-CODE-09 (added 2026-12-01), FR-APP-07 (added 2026-12-01) |
 | **Spike reference** | `spike/frontend/src/main.ts` section *default app* (`checkDefaultApp`); `spike/tauri/src-tauri/src/main.rs` `default_app_status`, `open_default_apps_settings` |
 
 ## 1. Goal
@@ -117,7 +117,37 @@ prompt, About.
 - Must not slow typing in big documents: only look at the line under the
   cursor and the visible fences.
 
-### 3.8 About
+### 3.8 Context menu (FR-APP-07) (`src/ui/contextMenu.ts`)
+
+WebView2's built-in menu offers *Reload* (which would throw away the
+front-end state and unsaved edits), *Open link in new window* (does
+nothing in Tauri), *Save as*, *Print* and *Inspect*. Replace it everywhere.
+
+- `contextmenu` is prevented app-wide (capture phase), in every build,
+  including dialogs and the toolbar. In debug builds Shift+right-click
+  still shows the built-in menu for *Inspect*.
+- An own menu at the pointer (or at the cursor for the Menu key and
+  Shift+F10), built from registered commands so labels, shortcuts and the
+  disabled state match the palette. Up/Down, Enter, Escape; closes on
+  click outside, scroll, window blur.
+- Entries by spot, only the matching groups shown, separated:
+  - **Link** (rendered, or a link in the editor): *Open link* (same as
+    clicking it, FR-LINK-02), *Copy link address* (the target as written,
+    or the resolved absolute path for local files).
+  - **Editor** (Source / Split): *Cut*, *Copy*, *Paste*, *Select all*;
+    inside a table also *Standardize table* (S07).
+  - **Rendered text:** *Copy* (only with a selection), *Select all*
+    (selects the document, not the app chrome).
+  - **Code block** (rendered): *Copy code* (same plain-text copy as the
+    hover button).
+  - **Image** (rendered): *Copy image address*, *Open image* (local:
+    default app; remote: browser).
+- Right-clicking inside an existing selection keeps it; outside, the
+  editor moves the cursor there first (like VS Code).
+- Paste uses the same path as Ctrl+V (S05 plain-text rules).
+- No Unicode glyphs; Lucide icons optional.
+
+### 3.9 About
 
 App menu → *About MdTiger*: icon, version, licence, link to the GitHub
 repo (opens in the browser), WebView2 version, log folder link.
@@ -134,6 +164,8 @@ repo (opens in the browser), WebView2 version, log folder link.
   language is in the completion list; completion only inside an opening
   fence's info string; unknown tags flagged, `mermaid` not flagged.
 - Window position sanity: off-screen rectangles are corrected.
+- Context menu: the entries for each spot (link, editor, editor table,
+  rendered text with and without selection, code block, image).
 
 ### 4.2 End to end (`tests/e2e/s09-settings.test.mjs`)
 
@@ -158,7 +190,12 @@ repo (opens in the browser), WebView2 version, log folder link.
 9. Fence language hints: type ```` ``` ```` + `cs` in Source → the list
    shows C#; Enter inserts the tag; the block highlights in Split. An
    unknown tag shows the underline.
-10. Earlier suites still pass.
+10. Context menu: right-click a link in Rendered → own menu (no built-in
+    one: `contextmenu` was default-prevented); *Open link* records the URL
+    (test-mode opener); *Copy link address* puts it on the clipboard.
+    Right-click in Source inside a table → *Standardize table* works.
+    Escape closes it and focus returns.
+11. Earlier suites still pass.
 
 ### 4.3 Manual
 

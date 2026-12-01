@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft 0.7 – technology decided (Tauri 2); additions from the spike review (2026-11-25); FR-CODE-09 and FR-STYLE-06 added (2026-12-01) |
+| **Status** | Draft 0.7 – technology decided (Tauri 2); additions from the spike review (2026-11-25); FR-CODE-09, FR-STYLE-06 and FR-APP-07 added (2026-12-01) |
 | **Date** | 2026-11-25 |
 | **Predecessor** | An earlier internal study on extending Zettlr (2026-09/10); not included here |
 | **Next step** | Implementation, see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
@@ -202,6 +202,7 @@ must leave room for it.
 | FR-APP-04 | S | The app remembers window size and position, sidebar state and the last mode used. |
 | FR-APP-05 | M | **Default Markdown application:** the installer registers MdTiger for `.md` and `.markdown`. On startup, if MdTiger isn't the default handler, it asks whether to become the default. Answers are *Yes*, *Not now* and *Don't ask again*, and the check can be turned back on in Settings. Because Windows doesn't let apps set the default silently, *Yes* opens the system's default-app dialog for those extensions. |
 | FR-APP-06 | M | The app uses the MdTiger tiger icon (`assets/icon/`) for the executable, window, taskbar, installer and the `.md` file association. |
+| FR-APP-07 | S | **Own context menu.** The web engine's built-in right-click menu (with *Reload*, *Open link in new window*, *Inspect* and the like) never appears. Instead a small menu offers what fits the spot: on a link *Open link* and *Copy link address*; in the editor *Cut*, *Copy*, *Paste* and *Select all*; in rendered text *Copy* and *Select all*; in a table *Standardize table* (FR-TABLE-02); on a code block *Copy code*. Every entry is an existing command. |
 
 ## 4. Non-functional requirements
 

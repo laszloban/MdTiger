@@ -193,6 +193,7 @@ Decided or deferred items from the steps land here after each verification.
 | FR-APP-01, -03, -04 | S09 |
 | FR-CODE-09 code block language hints (added 2026-12-01) | S09 |
 | FR-STYLE-06 rendered width mode (added 2026-12-01) | S08 |
+| FR-APP-07 own context menu (added 2026-12-01) | S09 |
 | FR-APP-02 settings | S01 (store), S09 (UI) |
 | FR-APP-05 default app | S09 (prompt), S12 (registration) |
 | FR-APP-06 icon | S01 (window), S12 (installer, association) |

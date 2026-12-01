@@ -249,3 +249,22 @@ fn main() {
         .run(tauri::generate_context!())
         .unwrap_or_else(|e| logging::error(&format!("tauri run failed: {e}")));
 }
+
+#[cfg(test)]
+mod capability_tests {
+    /// Opening a link needs both the command and a URL scope: `allow-open-url` alone refuses every
+    /// address ("Not allowed to open url"). The end-to-end tests replace the opener, so guard it here.
+    #[test]
+    fn links_may_open_web_addresses() {
+        let caps: serde_json::Value =
+            serde_json::from_str(include_str!("../capabilities/default.json")).expect("valid JSON");
+        let perms: Vec<String> = caps["permissions"]
+            .as_array()
+            .expect("permissions array")
+            .iter()
+            .filter_map(|p| p.as_str().map(str::to_owned))
+            .collect();
+        assert!(perms.iter().any(|p| p == "opener:allow-open-url"));
+        assert!(perms.iter().any(|p| p == "opener:allow-default-urls"));
+    }
+}
