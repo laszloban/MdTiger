@@ -23,7 +23,7 @@ checked it; then it is committed and pushed.
 | [S05](steps/S05-rich-content.md) | Rich content: code blocks, Mermaid, images, links, checkboxes | Verified | 8eb875b | 7 (S05-01 to S05-07), all decided |
 | [S06](steps/S06-outline.md) | Outline sidebar and heading folding | Verified | cf50678 | 11 (S06-01 to S06-11), all decided |
 | [S07](steps/S07-formatting-toolbar.md) | Formatting toolbar and table tools | Verified | 0590958 | 11 (S07-01 to S07-11), all decided |
-| [S08](steps/S08-themes-and-styles.md) | Themes (light, dark, follow system) and styles | Verified | | 9 (S08-01 to S08-09), all decided |
+| [S08](steps/S08-themes-and-styles.md) | Themes (light, dark, follow system) and styles | Verified | 8770e5c | 9 (S08-01 to S08-09), all decided |
 | [S09](steps/S09-settings-palette-integration.md) | Settings, command palette, window and default app | Not started | | |
 | [S10](steps/S10-resilience-and-performance.md) | External changes, resilience, performance | Not started | | |
 | [S11](steps/S11-rendered-find-history-print.md) | Find in Rendered view, link history, print | Not started | | |
