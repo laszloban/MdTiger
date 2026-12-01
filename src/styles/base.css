@@ -1225,3 +1225,138 @@ kbd {
   color: var(--fg-muted);
   cursor: pointer;
 }
+
+/* ---------------------------------------------------------------- S07: formatting toolbar */
+#format-bar {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 2px;
+  margin-left: 8px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+.fmt-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.fmt-button[hidden],
+.fmt-hidden {
+  display: none !important;
+}
+.fmt-button:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: var(--bg-hover);
+}
+/* The pressed look is the mode switch's. */
+.fmt-button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--fg-on-accent);
+}
+.fmt-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.fmt-button:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: -3px;
+}
+.fmt-level {
+  min-width: 0.6em;
+  font-size: 12px;
+  font-weight: 600;
+}
+.fmt-sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--border);
+}
+.fmt-popup {
+  position: fixed;
+  z-index: 60;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+}
+.fmt-menu {
+  min-width: 220px;
+}
+.fmt-row-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tp {
+  padding: 6px 8px 8px;
+}
+.tp-label {
+  margin-bottom: 6px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.tp-grid {
+  display: grid;
+  gap: 2px;
+}
+.tp-cell {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--bg);
+  cursor: pointer;
+}
+.tp-cell.on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.tp-cell:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.tp-custom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.tp-custom input {
+  width: 48px;
+  padding: 2px 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+.tp-go {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.tp-go:hover:not(:disabled) {
+  background: var(--bg-hover);
+}

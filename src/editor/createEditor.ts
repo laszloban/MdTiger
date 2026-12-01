@@ -21,6 +21,18 @@ export interface EditorOptions {
 
 export const DEFAULT_EDITOR_OPTIONS: EditorOptions = { lineNumbers: false, livePreview: false };
 
+/** A key name with its modifiers sorted and lower-cased ("Shift-Mod-k" and "Mod-Shift-K" are the same key). */
+export function normalizeKeyName(k: string): string {
+  const parts = k.split("-");
+  const last = parts.pop() || "-";
+  return [...parts.map((p) => p.toLowerCase()).sort(), last.toLowerCase()].join("-");
+}
+
+/** CodeMirror's default keys minus the ones the formatting shortcuts own: Ctrl+I (select parent
+ *  syntax), Ctrl+Enter (insert blank line), Ctrl+Shift+K (delete line). */
+const FORMATTING_KEYS = new Set(["mod-i", "mod-enter", "mod-shift-k"].map(normalizeKeyName));
+export const editorKeymap = defaultKeymap.filter((b) => ![b.key, b.win].some((k) => k && FORMATTING_KEYS.has(normalizeKeyName(k))));
+
 /** Heading levels get their own class so the source can size them (subtly). */
 const headingLevels = HighlightStyle.define([
   { tag: t.heading1, class: "tok-h1" },
@@ -51,7 +63,7 @@ export function createEditorState(
       // Backspace) comes with markdownSupport() at high precedence.
       keymap.of([
         { key: "Tab", run: listTab, shift: listShiftTab },
-        ...defaultKeymap,
+        ...editorKeymap,
         ...historyKeymap,
       ]),
       markdownSupport(),

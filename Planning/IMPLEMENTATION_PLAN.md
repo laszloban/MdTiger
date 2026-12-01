@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | v1.0 – S01–S06 verified, ready to start S07 |
+| **Status** | v1.0 – S01–S07 verified, ready to start S08 |
 | **Date** | 2026-11-25 |
 | **What to build** | [FUNCTIONAL_REQUIREMENTS.md](FUNCTIONAL_REQUIREMENTS.md) (Draft 0.5) |
 | **Technology** | Tauri 2 + one TypeScript front end, decided after the [spike](../spike/RESULTS.md) |
@@ -22,7 +22,7 @@ checked it; then it is committed and pushed.
 | [S04](steps/S04-rendered-view-and-modes.md) | Rendered view and modes | Verified | 713fca6 | 7 (S04-01 to S04-07), all decided |
 | [S05](steps/S05-rich-content.md) | Rich content: code blocks, Mermaid, images, links, checkboxes | Verified | 8eb875b | 7 (S05-01 to S05-07), all decided |
 | [S06](steps/S06-outline.md) | Outline sidebar and heading folding | Verified | cf50678 | 11 (S06-01 to S06-11), all decided |
-| [S07](steps/S07-formatting-toolbar.md) | Formatting toolbar and table tools | Not started | | |
+| [S07](steps/S07-formatting-toolbar.md) | Formatting toolbar and table tools | Verified | | 11 (S07-01 to S07-11), all decided |
 | [S08](steps/S08-themes-and-styles.md) | Themes (light, dark, follow system) and styles | Not started | | |
 | [S09](steps/S09-settings-palette-integration.md) | Settings, command palette, window and default app | Not started | | |
 | [S10](steps/S10-resilience-and-performance.md) | External changes, resilience, performance | Not started | | |
@@ -31,11 +31,6 @@ checked it; then it is committed and pushed.
 
 Status values: *Not started* → *In progress* → *Done, awaiting verification*
 → *Verified*. Only the user sets *Verified*.
-
-**Pending for S04:** e2e test 8 (Split mode on the 2 MB document, typing p90 < 50 ms) failed over
-Remote Desktop (p90 56–64 ms, against 32 ms earlier on the local machine). The slowdown is not from
-the code: it stays at 64 ms with the new scroll logic switched off. Re-run
-`tests/e2e/s04-rendered-view.test.mjs` on the local machine before marking S04 Verified.
 
 ## 2. Session protocol (read first in every implementation session)
 

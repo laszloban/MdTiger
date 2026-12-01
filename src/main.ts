@@ -8,11 +8,15 @@ import { isMarkdownPath, fileName } from "./core/paths";
 import { SettingsStore } from "./core/settings";
 import { Workspace, type CloseChoice } from "./core/workspace";
 import { SourceFindBackend } from "./editor/find";
+import { applyFormat, type FormatHost, registerFormatCommands } from "./editor/formatCommands";
+import { codeBlocker } from "./editor/formatting";
+import { insertTable } from "./editor/tables";
 import { detectHost } from "./host";
 import type { HostEvent } from "./host/host";
 import { redo, undo } from "@codemirror/commands";
 import { showDialog, isDialogOpen } from "./ui/dialog";
 import { mountFindBar } from "./ui/findBar";
+import { formattingBlocker, mountFormatToolbar } from "./ui/formatToolbar";
 import { mountGotoLine } from "./ui/gotoLine";
 import { mountModeSwitch } from "./ui/modeSwitch";
 import { mountPanes, type Panes } from "./ui/panes";
@@ -223,6 +227,41 @@ async function main(): Promise<void> {
     enabled: hasDoc,
     run: () => ws.active && ws.setMode(ws.active, ws.active.mode === "source" ? "rendered" : "source"),
   });
+
+  // ---- formatting (S07): commands, shortcuts and the toolbar group after the mode switch
+  const textFieldFocused = () => {
+    const a = document.activeElement;
+    return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || a instanceof HTMLSelectElement;
+  };
+  const formatHost: FormatHost = {
+    view: () => ws.active?.view ?? null,
+    tasks: () => ws.active?.tasks,
+    // Not in Rendered mode (OI-02), never while typing in the find bar or the outline filter, and not inside code (S07-11).
+    enabled: (id) =>
+      idle() &&
+      !formattingBlocker(!!ws.active, ws.active?.mode ?? null) &&
+      !textFieldFocused() &&
+      !(ws.active && codeBlocker(ws.active.view.state)(id)),
+  };
+  registerFormatCommands(commands, formatHost);
+  const formatToolbar = mountFormatToolbar(layout.toolbar, {
+    registry: commands,
+    current: () => (ws.active ? { mode: ws.active.mode, state: ws.active.view.state } : null),
+    focusEditor: () => ws.active?.view.focus(),
+    insertTable(cols, rows) {
+      if (formatHost.view() && !formattingBlocker(true, ws.active?.mode ?? null) && !codeBlocker(ws.active!.view.state)("table.insert")) applyFormat(formatHost, (st) => insertTable(st, cols, rows));
+    },
+  });
+  let formatFrame = 0;
+  const scheduleFormatSync = () => {
+    if (formatFrame) return;
+    formatFrame = requestAnimationFrame(() => {
+      formatFrame = 0;
+      formatToolbar.sync();
+    });
+  };
+  ws.onChange(scheduleFormatSync);
+  ws.onSelection(scheduleFormatSync);
 
   // ---- host events: second instance, drag and drop, window close
   const handleHostEvent = (e: HostEvent) => {
