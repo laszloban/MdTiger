@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft 0.5 – technology decided (Tauri 2); additions from the spike review (2026-11-25) |
+| **Status** | Draft 0.6 – technology decided (Tauri 2); additions from the spike review (2026-11-25); FR-CODE-09 added (2026-12-01) |
 | **Date** | 2026-11-25 |
 | **Predecessor** | An earlier internal study on extending Zettlr (2026-09/10); not included here |
 | **Next step** | Implementation, see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
@@ -127,6 +127,7 @@ must leave room for it.
 | FR-CODE-04 | S | The language tag (e.g. `powershell`) is shown as a small label on the block. |
 | FR-CODE-05 | S | Long lines scroll horizontally inside the block, without breaking the page layout. Wrapping can optionally be turned on. |
 | FR-CODE-06 | C | Line numbers for code blocks (off by default). |
+| FR-CODE-09 | S | **Code block language hints.** Typing after an opening fence (```` ``` ````) offers a completion list of the languages the highlighter knows, with their aliases (e.g. *C# — csharp, cs, c#*). A language tag the app doesn't recognise is marked subtly in Source mode. The list comes from the same language data as the highlighting, so they always agree. |
 | FR-CODE-07 | C | A copy button for inline code spans, or a click-to-copy option. |
 
 ### 3.6 Mermaid diagrams (FR-MERMAID)

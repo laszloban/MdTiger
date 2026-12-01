@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Depends on** | S08 |
-| **Requirements** | FR-APP-01, FR-APP-02 (UI), FR-APP-03, FR-APP-04, FR-APP-05 (the prompt; registration is S12), FR-FILE-07 |
+| **Requirements** | FR-APP-01, FR-APP-02 (UI), FR-APP-03, FR-APP-04, FR-APP-05 (the prompt; registration is S12), FR-FILE-07, FR-CODE-09 (added 2026-12-01) |
 | **Spike reference** | `spike/frontend/src/main.ts` section *default app* (`checkDefaultApp`); `spike/tauri/src-tauri/src/main.rs` `default_app_status`, `open_default_apps_settings` |
 
 ## 1. Goal
@@ -97,7 +97,27 @@ prompt, About.
   installer (`MdTiger.md` or whatever S12 defines: keep the ProgId in one
   constant in Rust and reference it in S12).
 
-### 3.7 About
+### 3.7 Code block language hints (FR-CODE-09) (`src/editor/fenceLanguages.ts`)
+
+- In Source and Split, with the cursor in the info string of an opening
+  fence (```` ``` ```` or `~~~`, after the fence characters), offer a
+  CodeMirror autocompletion list (`@codemirror/autocomplete`) of the
+  languages in `@codemirror/language-data`, plus the extra aliases S05
+  added for highlighting. Each entry shows the canonical tag and its
+  aliases (e.g. `csharp` — *C#, also cs, c#*). Filter by prefix and fuzzy
+  match; Enter or Tab accepts, Escape closes. Opening by typing; Ctrl+Space
+  reopens it.
+- One shared function resolves a tag to a language (the one S05's
+  highlighter uses), so the list and the highlighting never disagree.
+- An unrecognised tag in an opening fence gets a subtle dotted underline
+  (a CodeMirror decoration) with the tooltip "Unknown language: no
+  highlighting". `mermaid` counts as known.
+- The Code block command (S07, Ctrl+Shift+K) leaves the cursor in the info
+  string, so the list opens there right away.
+- Must not slow typing in big documents: only look at the line under the
+  cursor and the visible fences.
+
+### 3.8 About
 
 App menu → *About MdTiger*: icon, version, licence, link to the GitHub
 repo (opens in the browser), WebView2 version, log folder link.
@@ -110,6 +130,9 @@ repo (opens in the browser), WebView2 version, log folder link.
 - Shortcut overrides: merge with defaults, unbinding, conflict detection,
   Ctrl+Alt refused.
 - Recent list: dedupe (case-insensitive paths), max length, order.
+- Fence languages: `c#`, `csharp`, `cs` resolve to C#; every FR-CODE-01
+  language is in the completion list; completion only inside an opening
+  fence's info string; unknown tags flagged, `mermaid` not flagged.
 - Window position sanity: off-screen rectangles are corrected.
 
 ### 4.2 End to end (`tests/e2e/s09-settings.test.mjs`)
@@ -132,7 +155,10 @@ repo (opens in the browser), WebView2 version, log folder link.
    (in test mode `default_app_status` can be forced via
    `MDTIGER_TEST_DEFAULT_APP=0|1`); *Don't ask again* persists across a
    restart.
-9. Earlier suites still pass.
+9. Fence language hints: type ```` ``` ```` + `cs` in Source → the list
+   shows C#; Enter inserts the tag; the block highlights in Split. An
+   unknown tag shows the underline.
+10. Earlier suites still pass.
 
 ### 4.3 Manual
 
