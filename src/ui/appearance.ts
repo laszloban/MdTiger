@@ -19,6 +19,15 @@ export const BUILTIN_STYLES = [
 export const CUSTOM_PREFIX = "custom:";
 const POLL_MS = 1000;
 const STYLE_ELEMENT_ID = "custom-style";
+const OVERRIDES_ELEMENT_ID = "user-overrides";
+/** The built-in styles scale the text a little (document 1.0625, compact 0.9): the size override keeps that. */
+const STYLE_TEXT_SCALE: Record<string, number> = { github: 1, document: 1.0625, compact: 0.9 };
+
+/** The font a user chose, cleaned for use in CSS; "" when the setting is empty or still the default (= the style's font). */
+export function userFont(value: string, fallback: string): string {
+  const v = value.trim().replace(/[{};<>!\\]/g, "");
+  return v && v !== fallback ? v : "";
+}
 
 export interface StyleChoice {
   /** The value of the `style` setting. */
@@ -72,11 +81,39 @@ export function mountAppearance(
     root.style.setProperty("--render-width", `${settings.get("content.width")}px`);
     root.style.setProperty("--zoom", String(settings.get("zoom") / 100));
   };
-  fonts();
-  sizes();
-  settings.onChange("font.body", fonts);
-  settings.onChange("font.mono", fonts);
-  for (const k of ["font.size", "content.width", "zoom"] as const) settings.onChange(k, sizes);
+  // What the user set in Settings wins over every style, built-in or custom: a second stylesheet, always the last in
+  // <head>, repeats those values as `!important` rules (an unlayered custom style cannot beat that). A setting that still has
+  // its default value (or an empty font) means "the style's own" and writes nothing.
+  const overrides = () => {
+    let el = document.getElementById(OVERRIDES_ELEMENT_ID) as HTMLStyleElement | null;
+    if (!el) {
+      el = document.createElement("style");
+      el.id = OVERRIDES_ELEMENT_ID;
+    }
+    const rules: string[] = [];
+    const body = userFont(settings.get("font.body"), DEFAULTS["font.body"]);
+    const mono = userFont(settings.get("font.mono"), DEFAULTS["font.mono"]);
+    if (body) rules.push(`.rendered { --font-body: ${fontStack(body, "sans-serif")} !important; font-family: var(--font-body) !important; }`);
+    if (mono) rules.push(`.rendered { --font-mono: ${fontStack(mono, "monospace")} !important; }`);
+    const size = settings.get("font.size");
+    const zoom = settings.get("zoom");
+    const scale = STYLE_TEXT_SCALE[root.dataset.style ?? "github"] ?? 1;
+    if (size !== DEFAULTS["font.size"] || zoom !== DEFAULTS.zoom) {
+      rules.push(`.rendered { font-size: calc(${size}px * ${zoom / 100} * ${scale}) !important; }`);
+    }
+    const width = settings.get("content.width");
+    if (settings.get("content.widthMode") === "full") rules.push(`.rendered-doc { max-width: none !important; }`);
+    else if (width !== DEFAULTS["content.width"] || zoom !== DEFAULTS.zoom) rules.push(`.rendered-doc { max-width: calc(${width}px * ${zoom / 100}) !important; }`);
+    el.textContent = rules.join("\n");
+    document.head.append(el); // last, after the custom style
+  };
+  const refresh = () => {
+    fonts();
+    sizes();
+    overrides();
+  };
+  refresh();
+  for (const k of ["font.body", "font.mono", "font.size", "content.width", "content.widthMode", "zoom"] as const) settings.onChange(k, refresh);
 
   // ---- styles
   let applied = "github";
@@ -107,6 +144,7 @@ export function mountAppearance(
     document.getElementById(STYLE_ELEMENT_ID)?.remove();
     customName = null;
     stopPolling();
+    overrides();
   };
   const useCustom = (name: string, css: string, mtime: number) => {
     const base = parseBase(css);
@@ -116,6 +154,7 @@ export function mountAppearance(
     styleElement().textContent = css;
     customName = name;
     customMtime = mtime;
+    overrides();
   };
 
   // While a custom style is active its file is watched (polled once a second: no extra dependency).

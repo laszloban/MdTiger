@@ -4,7 +4,7 @@
 // incremental render are decorated already) and handles clicks and copying.
 
 import type { Host } from "../host/host";
-import { addChrome, blockCode, copyPlain, flashCopied, Highlighter, onCopyEvent } from "./code";
+import { addChrome, blockCode, copyPlain, flashCopied, Highlighter, onCopyEvent, selectRenderedDocument } from "./code";
 import { ImageLoader } from "./images";
 import { addMermaidChrome, MermaidRenderer, onMermaidClick } from "./mermaid";
 import type { RenderedView } from "./view";
@@ -113,6 +113,12 @@ export class RichContent {
 
   private onKey(e: KeyboardEvent): void {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    // Select all selects the document, not the app chrome around it (FR-APP-07).
+    if (e.code === "KeyA" && !e.shiftKey) {
+      e.preventDefault();
+      selectRenderedDocument(this.view.el);
+      return;
+    }
     // Undo and redo work on the source, also while only the rendered view is shown (a checkbox click is undoable).
     if (e.code === "KeyZ" && !e.shiftKey) {
       e.preventDefault();

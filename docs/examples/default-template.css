@@ -12,7 +12,8 @@
 
    Colours: use the tokens (var(--...)) where you can, so that the style works in both
    themes. The two token blocks below define the tokens themselves; edit them to retheme.
-   The text size and zoom come from the settings (font.size, zoom): not set here.
+   The text size, content width and zoom come from the settings (font.size, content.width,
+   zoom, and the width switch): not set here, and a value you set there wins over this file.
    ===================================================================================== */
 
 
@@ -113,9 +114,11 @@
 
 /* ------------------------------------------------------------------ 2. Fonts */
 
-/* The font families of the rendered document. (Set here, on .rendered: the page root's own
-   values come from the settings font.body / font.mono and would win over a :root rule.)
-   --font-body text, headings, labels; --font-mono code, inline code, keyboard keys. */
+/* The font families of the rendered document: --font-body for text, headings and labels,
+   --font-mono for code, inline code and keyboard keys.
+   A font the user picks in Settings (Body font, Monospace font) wins over these two lines
+   (MdTiger repeats it as an !important rule after this file); with the settings empty or at
+   their defaults, these are the fonts of this style. */
 .rendered {
   --font-body: "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;

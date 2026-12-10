@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fontStack, parseBase } from "./appearance";
+import { fontStack, mountAppearance, parseBase, userFont } from "./appearance";
 import { stepZoom, zoomKeyAction, ZOOM_STEPS } from "./zoom";
 
 describe("parseBase (custom style base comment)", () => {
@@ -56,5 +56,44 @@ describe("stepZoom", () => {
     expect(stepZoom(300, 1)).toBe(300);
     expect(stepZoom(50, -1)).toBe(50);
     expect(stepZoom(105, 1)).toBe(110);
+  });
+});
+
+describe("settings win over styles (user overrides)", () => {
+  it("userFont: empty or the default means the style font, anything else is the user font", () => {
+    expect(userFont("", "Segoe UI")).toBe("");
+    expect(userFont("  ", "Segoe UI")).toBe("");
+    expect(userFont("Segoe UI", "Segoe UI")).toBe("");
+    expect(userFont("Georgia", "Segoe UI")).toBe("Georgia");
+  });
+
+  it("userFont strips characters that could leave the declaration", () => {
+    expect(userFont("Georgia; } body { color: red", "x")).toBe("Georgia  body  color: red");
+    expect(userFont("a!important", "x")).toBe("aimportant");
+  });
+
+  const make = (values: Record<string, unknown>) => {
+    const root = document.createElement("html");
+    const store = { get: (k: string) => values[k], onChange: () => () => {} };
+    document.getElementById("user-overrides")?.remove();
+    mountAppearance(store as never, { stylesList: async () => [], styleRead: async () => null }, root);
+    return document.getElementById("user-overrides")!.textContent!;
+  };
+  const base = { "font.body": "Segoe UI", "font.mono": "Cascadia Mono, Consolas", "font.size": 16, "content.width": 800, "content.widthMode": "fixed", zoom: 100, style: "github" };
+
+  it("writes nothing while every setting is at its default", () => {
+    expect(make(base)).toBe("");
+  });
+
+  it("repeats a chosen font, size, width and zoom as important rules", () => {
+    const css = make({ ...base, "font.body": "Georgia", "font.mono": "Consolas", "font.size": 20, "content.width": 600, zoom: 150 });
+    expect(css).toMatch(/--font-body: Georgia, sans-serif !important/);
+    expect(css).toMatch(/--font-mono: Consolas, monospace !important/);
+    expect(css).toMatch(/font-size: calc\(20px \* 1.5 \* 1\) !important/);
+    expect(css).toMatch(/max-width: calc\(600px \* 1.5\) !important/);
+  });
+
+  it("full width wins over the style", () => {
+    expect(make({ ...base, "content.widthMode": "full" })).toMatch(/max-width: none !important/);
   });
 });

@@ -23,6 +23,7 @@
   --overlay: rgba(0, 0, 0, 0.35);
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
   --fg: #1f2328;
+  --caret: #1f2328;
   --fg-muted: #596270;
   --border: #d0d4d9;
   --accent: #bb4f15;
@@ -63,6 +64,7 @@
   --overlay: rgba(0, 0, 0, 0.6);
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
   --fg: #e3e6ea;
+  --caret: #f4f6f8;
   --fg-muted: #a0a8b3;
   --border: #3b4048;
   --accent: #f2a541;

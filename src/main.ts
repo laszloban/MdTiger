@@ -10,9 +10,12 @@ import { commands } from "./core/commands";
 import { installLogging, log } from "./core/log";
 import { isMarkdownPath, fileName } from "./core/paths";
 import { SettingsStore, ZOOM_MAX, ZOOM_MIN, type ThemeSetting, type WidthModeSetting } from "./core/settings";
+import { AppStateStore, persistableSession } from "./core/state";
+import { addRecent, cleanRecent, removeRecent } from "./core/recent";
 import { Workspace, type CloseChoice } from "./core/workspace";
 import { SourceFindBackend } from "./editor/find";
-import { applyFormat, type FormatHost, registerFormatCommands } from "./editor/formatCommands";
+import { setLineNumbers } from "./editor/createEditor";
+import { applyFormat, FORMAT_COMMANDS, type FormatHost, registerFormatCommands } from "./editor/formatCommands";
 import { codeBlocker } from "./editor/formatting";
 import { insertTable } from "./editor/tables";
 import { detectHost } from "./host";
@@ -22,6 +25,7 @@ import { showDialog, isDialogOpen } from "./ui/dialog";
 import { mountFindBar } from "./ui/findBar";
 import { formattingBlocker, mountFormatToolbar } from "./ui/formatToolbar";
 import { mountGotoLine } from "./ui/gotoLine";
+import { bindShortcutTitles, refreshShortcutTitles } from "./ui/shortcutTitles";
 import { mountModeSwitch } from "./ui/modeSwitch";
 import { mountPanes, type Panes } from "./ui/panes";
 import { mountOutline } from "./outline/outline";
@@ -30,7 +34,12 @@ import { followLink } from "./render/links";
 import { RichContent } from "./render/rich";
 import { mermaidLoaded, setMermaidThemeSource } from "./render/mermaid";
 import { Monitor, Moon, SlidersHorizontal, Sun, type IconNode } from "lucide";
+import { mountAbout } from "./ui/about";
 import { mountAppearance } from "./ui/appearance";
+import { editActions, mountContextMenu } from "./ui/contextMenu";
+import { mountDefaultAppPrompt, DEFAULT_APP_DELAY_MS } from "./ui/defaultAppBanner";
+import { mountPalette } from "./ui/palette";
+import { mountSettingsPanel } from "./ui/settingsPanel";
 import { mountTheme } from "./ui/theme";
 import { mountWidthSwitch, WIDTH_INFO } from "./ui/widthSwitch";
 import { stepZoom, zoomKeyAction } from "./ui/zoom";
@@ -48,6 +57,13 @@ async function main(): Promise<void> {
 
   const settings = new SettingsStore(host);
   await settings.load();
+  // What the app remembers between runs: recent files, the last session, the last used mode (FR-FILE-07, FR-APP-04).
+  const state = new AppStateStore(host);
+  await state.load(settings.get("recent.max"));
+  // Shortcut overrides are in force before any command registers (FR-APP-03).
+  commands.setOverrides(settings.get("keys"));
+  bindShortcutTitles(commands);
+  settings.onChange("keys", (k) => commands.setOverrides(k));
 
   // The theme and the look of the content come first, before anything is built or painted (FR-STYLE-01).
   const theme = mountTheme(settings, host);
@@ -129,7 +145,13 @@ async function main(): Promise<void> {
     hint: (t) => layout.setStatus(t),
     notify: (t) => layout.notify(t),
     overrides,
-    defaultMode: () => settings.get("defaultMode"),
+    defaultMode: () => {
+      const m = settings.get("defaultMode");
+      return m === "last" ? (state.lastMode ?? "rendered") : m;
+    },
+    modeChosen: (m) => state.setLastMode(m),
+    recentFile: (p) => state.setRecent(addRecent(state.recent, p, settings.get("recent.max"))),
+    persistSession: (s) => state.setSession(persistableSession(s)),
     editorOptions: () => ({ lineNumbers: settings.get("editor.lineNumbers"), livePreview: settings.get("experimental.livePreview") }),
     async confirmClose(doc, othersDirty): Promise<CloseChoice> {
       const buttons: { id: CloseChoice; label: string; primary?: boolean }[] = [{ id: "save", label: "Save", primary: true }];
@@ -194,12 +216,22 @@ async function main(): Promise<void> {
   // editor has focus, and a global shortcut would hijack them in the find bar's own fields.
   commands.register({ id: "edit.undo", label: "Undo", enabled: hasDoc, run: () => { const v = activeView(); if (v) { undo(v); v.focus(); } } });
   commands.register({ id: "edit.redo", label: "Redo", enabled: hasDoc, run: () => { const v = activeView(); if (v) { redo(v); v.focus(); } } });
+  commands.register({ id: "app.about", label: "About MdTiger", run: () => about.open() });
+  commands.register({ id: "palette.open", label: "Command palette", shortcut: "Mod-Shift-p", altShortcuts: ["F1"], run: () => palette.toggle() });
+  commands.register({ id: "settings.open", label: "Settings", shortcut: "Mod-,", run: () => settingsPanel.toggle() });
+  commands.register({ id: "settings.openFile", label: "Open settings file", run: async () => opener.openPath(await host.settingsPath()) });
+  commands.register({ id: "app.openLogFolder", label: "Open log folder", run: async () => opener.openPath(await host.logDir()) });
   commands.register({
-    id: "app.about",
-    label: "About MdTiger",
-    shortcut: "F1",
-    run: () => layout.setStatus(`MdTiger ${__APP_VERSION__}`),
+    id: "file.recent.clear",
+    label: "Clear recent files",
+    run: () => state.setRecent([]),
   });
+  // Cut, copy, paste and select all on what has the focus: the editor, the rendered view or a text field (context menu, palette).
+  const edit = editActions({ view: activeView, rendered: () => ws.active?.rendered.el ?? null, hint: (t) => layout.setStatus(t), clipboardText: () => host.clipboardText() });
+  commands.register({ id: "edit.cut", label: "Cut", run: () => edit.cut() });
+  commands.register({ id: "edit.copy", label: "Copy", run: () => edit.copy() });
+  commands.register({ id: "edit.paste", label: "Paste", run: () => void edit.paste() });
+  commands.register({ id: "edit.selectAll", label: "Select all", run: () => edit.selectAll() });
   commands.attach(document);
 
   // ---- themes, styles, width mode, zoom (S08): commands first, the toolbar group is mounted after the formatting group
@@ -273,8 +305,62 @@ async function main(): Promise<void> {
     { passive: false, capture: true },
   );
 
+  // ---- palette, settings panel, About, default-app prompt (S09)
+  const about = mountAbout({ host, openUrl: (u) => opener.openUrl(u), openPath: (p) => opener.openPath(p) });
+  const palette = mountPalette({ registry: commands, recent: () => state.recentCommands, remember: (ids) => state.setRecentCommands(ids) });
+  const defaultApp = mountDefaultAppPrompt({ host, settings, layout });
+  const settingsPanel = mountSettingsPanel({
+    settings,
+    registry: commands,
+    appearance,
+    host,
+    openPath: (p) => opener.openPath(p),
+    setWidthMode,
+    setZoom,
+    makeDefault: () => defaultApp.makeDefault(),
+    clearRecent: () => state.setRecent([]),
+  });
+  settings.onChange("recent.max", (n) => state.setRecent(cleanRecent(state.recent, n)));
+  // Line numbers apply to the open tabs at once.
+  settings.onChange("editor.lineNumbers", (on) => {
+    for (const d of ws.docs) setLineNumbers(d.view, on);
+  });
+
   let styleChoices = await appearance.styles();
-  const refreshStyles = async () => void (styleChoices = await appearance.styles());
+  /** Recent files that no longer exist (found when the menu opens; they are shown greyed). */
+  const missingRecent = new Set<string>();
+  const refreshStyles = async () => {
+    styleChoices = await appearance.styles();
+    missingRecent.clear();
+    await Promise.all(
+      state.recent.map(async (p) => {
+        if ((await host.stat(p).catch(() => null)) === null) missingRecent.add(p);
+      }),
+    );
+  };
+  const recentItems = (): MenuItem[] => {
+    const items: MenuItem[] = state.recent.map((p, i) => {
+      const gone = missingRecent.has(p);
+      const dir = p.slice(0, Math.max(0, Math.max(p.lastIndexOf("\\"), p.lastIndexOf("/"))));
+      return {
+        key: `recent-${i}`,
+        label: fileName(p),
+        title: p,
+        detail: dir,
+        missing: gone,
+        section: i === 0 ? "Open recent" : undefined,
+        run: () => {
+          if (missingRecent.has(p) || gone) {
+            state.setRecent(removeRecent(state.recent, p));
+            layout.setStatus(`File not found, removed from the recent list: ${fileName(p)}`);
+          } else void ws.open(p);
+        },
+      };
+    });
+    if (!items.length) return [{ key: "recent-none", label: "No recent files", disabled: true, section: "Open recent" }];
+    items.push({ command: "file.recent.clear", key: "recent-clear", label: "Clear list" });
+    return items;
+  };
   const THEME_ITEMS = [
     { setting: "light" as const, label: "Light", icon: Sun },
     { setting: "dark" as const, label: "Dark", icon: Moon },
@@ -303,8 +389,11 @@ async function main(): Promise<void> {
     { command: "tab.close", separator: true },
     { command: "tab.closeOthers" },
     { command: "tab.closeAll" },
+    ...recentItems(),
     ...viewItems(),
-    { command: "app.about", separator: true },
+    { command: "settings.open", separator: true },
+    { command: "palette.open" },
+    { command: "app.about" },
   ], { id: "app-menu", label: "Menu", beforeOpen: refreshStyles });
 
   // ---- modes (S04): the switch in the toolbar, the panes it drives, the shortcuts
@@ -372,6 +461,32 @@ async function main(): Promise<void> {
   };
   ws.onChange(scheduleFormatSync);
   ws.onSelection(scheduleFormatSync);
+  commands.onShortcutsChange(() => formatToolbar.sync());
+
+  // Why a command is unavailable, for the palette's greyed entries.
+  const formatWhy = (id: string) => () => {
+    const blocked = formattingBlocker(!!ws.active, ws.active?.mode ?? null);
+    if (blocked) return blocked;
+    return ws.active ? codeBlocker(ws.active.view.state)(id) : null;
+  };
+  for (const def of FORMAT_COMMANDS) {
+    const c = commands.get(def.id);
+    if (c) c.whyDisabled = formatWhy(def.id);
+  }
+  for (const c of commands.list()) {
+    c.whyDisabled ??= () => (!ws.active ? "Open a document first" : "Not available now");
+  }
+
+  refreshShortcutTitles(); // every command exists now: tooltips that name a shortcut read it from the registry
+
+  // ---- the context menu (FR-APP-07): the built-in one never appears
+  mountContextMenu({
+    registry: commands,
+    doc: () => ws.active,
+    follow,
+    hint: (t) => layout.setStatus(t),
+    debugBuild: await host.isDebugBuild().catch(() => false),
+  });
 
   // ---- the view controls at the right end of the toolbar (S08): width switch, theme menu, view menu
   const viewBar = document.createElement("div");
@@ -410,7 +525,10 @@ async function main(): Promise<void> {
   host.onEvent(handleHostEvent);
   host.onCloseRequest(async () => {
     const ok = await ws.confirmWindowClose();
-    if (ok) for (const d of ws.docs) ws.flushDraft(d); // nothing pending is lost
+    if (ok) {
+      for (const d of ws.docs) ws.flushDraft(d); // nothing pending is lost
+      await Promise.all([settings.flush(), state.flush()]);
+    }
     return ok;
   });
 
@@ -418,6 +536,7 @@ async function main(): Promise<void> {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       void settings.flush();
+      void state.flush();
       for (const d of ws.docs) if (d.draftTimer) ws.flushDraft(d);
     }
   });
@@ -437,6 +556,9 @@ async function main(): Promise<void> {
     handle.testHooks = overrides;
     handle.outline = outline;
     handle.opened = opened;
+    handle.state = state;
+    handle.palette = palette;
+    handle.settingsPanel = settingsPanel;
     handle.theme = theme;
     handle.appearance = appearance;
     handle.mermaidLoaded = mermaidLoaded;
@@ -448,8 +570,22 @@ async function main(): Promise<void> {
   // ---- what to open: the tabs of this page's previous life (renderer
   // restart), else the command-line files; the last one is active.
   if (!(await ws.restoreSession())) {
-    await ws.openMany(await host.initialFiles());
+    const files = await host.initialFiles();
+    if (files.length) await ws.openMany(files);
+    // No files asked for: the tabs of the last session come back (FR-FILE-07), if the user wants that.
+    else if (settings.get("session.reopen") && state.session) await ws.restorePersisted(state.session);
   }
+
+  // ---- settings.json edited on disk applies live (FR-APP-02): polled once a second, like the custom styles (S08-05)
+  let settingsMtime = await host.settingsMtime().catch(() => null);
+  setInterval(async () => {
+    const m = await host.settingsMtime().catch(() => null);
+    if (m === null || m === settingsMtime || settings.savePending) return;
+    settingsMtime = m;
+    const stored = await host.settingsRead({ reload: true }).catch(() => null);
+    if (stored) settings.reload(stored);
+  }, 1000);
+  setTimeout(() => void defaultApp.check(), DEFAULT_APP_DELAY_MS);
 
   // "Ready" = first frame painted: two animation frames.
   requestAnimationFrame(() =>

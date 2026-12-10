@@ -175,3 +175,98 @@ describe("modeForNewDoc", () => {
     expect(modeForNewDoc("source")).toBe("source");
   });
 });
+
+describe("S09 settings", () => {
+  it("has the new keys with their defaults", async () => {
+    const { host } = fakeHost(null);
+    const s = new SettingsStore(host);
+    await s.load();
+    expect(s.get("session.reopen")).toBe(true);
+    expect(s.get("recent.max")).toBe(10);
+    expect(s.get("defaultApp.ask")).toBe(true);
+    expect(s.get("keys")).toEqual({});
+  });
+
+  it("accepts the last used mode as the default mode", async () => {
+    const { host } = fakeHost({ defaultMode: "last" });
+    const s = new SettingsStore(host);
+    await s.load();
+    expect(s.get("defaultMode")).toBe("last");
+  });
+
+  it("a new empty document still opens in Split when the resolved default is Rendered", () => {
+    // main.ts resolves "last" to the last used mode before it reaches modeForNewDoc.
+    expect(modeForNewDoc("rendered")).toBe("split");
+  });
+
+  it("keeps shortcut overrides (strings and null) and drops other entries", async () => {
+    const { host } = fakeHost({ keys: { "format.bold": "Mod-Shift-b", "file.new": null, bad: 5 } });
+    const s = new SettingsStore(host);
+    await s.load();
+    expect(s.get("keys")).toEqual({ "format.bold": "Mod-Shift-b", "file.new": null });
+  });
+
+  it("falls back per key for invalid values and does not write the file", async () => {
+    const { host, writes } = fakeHost({ "recent.max": 0, "session.reopen": "yes", keys: [1], theme: "dark" });
+    const s = new SettingsStore(host);
+    await s.load();
+    expect(s.get("recent.max")).toBe(10);
+    expect(s.get("session.reopen")).toBe(true);
+    expect(s.get("keys")).toEqual({});
+    expect(s.get("theme")).toBe("dark");
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS * 3);
+    expect(writes).toEqual([]);
+  });
+
+  it("reload tells the listeners of the keys that changed, and only those", async () => {
+    const { host, writes } = fakeHost({ theme: "light" });
+    const s = new SettingsStore(host);
+    await s.load();
+    const theme = vi.fn();
+    const zoom = vi.fn();
+    const keys = vi.fn();
+    s.onChange("theme", theme);
+    s.onChange("zoom", zoom);
+    s.onChange("keys", keys);
+    s.reload({ theme: "dark", keys: { "format.bold": "Mod-Shift-b" } });
+    expect(theme).toHaveBeenCalledWith("dark", "theme");
+    expect(keys).toHaveBeenCalledWith({ "format.bold": "Mod-Shift-b" }, "keys");
+    expect(zoom).not.toHaveBeenCalled();
+    expect(s.get("theme")).toBe("dark");
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS * 3);
+    expect(writes).toEqual([]); // a reload never writes
+  });
+
+  it("a key removed from the file goes back to its default", async () => {
+    const { host } = fakeHost({ theme: "dark" });
+    const s = new SettingsStore(host);
+    await s.load();
+    const theme = vi.fn();
+    s.onChange("theme", theme);
+    s.reload({});
+    expect(s.get("theme")).toBe("system");
+    expect(theme).toHaveBeenCalledWith("system", "theme");
+  });
+
+  it("an unchanged reload tells nobody", async () => {
+    const { host } = fakeHost({ theme: "dark", keys: { a: "Mod-b" } });
+    const s = new SettingsStore(host);
+    await s.load();
+    const any = vi.fn();
+    s.onChange("theme", any);
+    s.onChange("keys", any);
+    s.reload({ theme: "dark", keys: { a: "Mod-b" } });
+    expect(any).not.toHaveBeenCalled();
+  });
+
+  it("knows when a save is pending", async () => {
+    const { host } = fakeHost(null);
+    const s = new SettingsStore(host);
+    await s.load();
+    expect(s.savePending).toBe(false);
+    s.set("zoom", 120);
+    expect(s.savePending).toBe(true);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + 10);
+    expect(s.savePending).toBe(false);
+  });
+});

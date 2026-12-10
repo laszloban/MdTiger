@@ -24,6 +24,7 @@ import {
   toggleStrike,
   toggleTask,
 } from "./formatting";
+import { showFenceLanguages } from "./fenceLanguages";
 import { insertTable, standardizeAllTables, standardizeTableAt } from "./tables";
 
 export interface FormatDef {
@@ -79,7 +80,14 @@ export function registerFormatCommands(registry: CommandRegistry, host: FormatHo
       label: def.label,
       shortcut: def.shortcut,
       enabled: () => host.enabled(def.id),
-      run: () => void applyFormat(host, def.run),
+      run: () => {
+        applyFormat(host, def.run);
+        // The Code block command leaves the cursor in the info string: offer the languages right away (FR-CODE-09).
+        if (def.id === "format.codeBlock") {
+          const v = host.view();
+          if (v) showFenceLanguages(v);
+        }
+      },
     });
   }
 }

@@ -35,7 +35,7 @@ import type { Mode } from "../core/doc";
 import type { EditorState } from "@codemirror/state";
 import { codeBlocker, type FormatState, formatStateAt } from "../editor/formatting";
 import { inTable } from "../editor/tables";
-import { formatShortcut } from "./menu";
+import { formatShortcut } from "../core/keys";
 
 /** Why formatting is unavailable right now, or null when it is available. The one place that decides. */
 export function formattingBlocker(hasDoc: boolean, mode: Mode | null): string | null {
@@ -161,7 +161,7 @@ export function mountFormatToolbar(parent: HTMLElement, host: FormatToolbarHost)
   bar.addEventListener("mousedown", (e) => e.preventDefault());
 
   const shortcutOf = (command: string) => {
-    const s = registry.get(command)?.shortcut;
+    const s = registry.shortcutOf(command);
     return s ? formatShortcut(s) : "";
   };
   const run = (command: string) => {
@@ -476,7 +476,7 @@ export function mountFormatToolbar(parent: HTMLElement, host: FormatToolbarHost)
       if (spec.kind === "button") {
         const why = whyOf(spec.command);
         const pressed = !!(fs && spec.pressed?.(fs));
-        key = `${why ?? ""}|${pressed}`;
+        key = `${why ?? ""}|${pressed}|${shortcutOf(spec.command)}`;
         if (key === e.shown) continue;
         e.el.disabled = !!why;
         e.el.title = why ?? `${spec.label}${shortcutOf(spec.command) ? ` (${shortcutOf(spec.command)})` : ""}`;

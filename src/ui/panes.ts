@@ -55,6 +55,11 @@ export function mountPanes(layout: Layout, ws: Workspace, settings: SettingsStor
   applyRatio();
   settings.onChange("split.ratio", applyRatio);
 
+  /** The mode the switch shows while no tab is open (it is disabled then). */
+  const idleMode = (): Mode => {
+    const m = settings.get("defaultMode");
+    return m === "last" ? "rendered" : m;
+  };
   let shown: Doc | null = null;
   let shownMode: Mode | null = null;
 
@@ -211,7 +216,7 @@ export function mountPanes(layout: Layout, ws: Workspace, settings: SettingsStor
     const activeChanged = active !== shown;
     const modeChanged = !!active && !activeChanged && active.mode !== shownMode;
     if (!activeChanged && !modeChanged) {
-      modeSwitch.sync(active?.mode ?? settings.get("defaultMode"), !!active);
+      modeSwitch.sync(active?.mode ?? idleMode(), !!active);
       return;
     }
 
@@ -244,7 +249,7 @@ export function mountPanes(layout: Layout, ws: Workspace, settings: SettingsStor
 
     if (!active) {
       shownMode = null;
-      modeSwitch.sync(settings.get("defaultMode"), false);
+      modeSwitch.sync(idleMode(), false);
       return;
     }
 

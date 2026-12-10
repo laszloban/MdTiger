@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | v1.0 – S01–S08 verified, ready to start S09 |
+| **Status** | v1.0 – S01–S09 verified, ready to start S10 |
 | **Date** | 2026-11-25 |
 | **What to build** | [FUNCTIONAL_REQUIREMENTS.md](FUNCTIONAL_REQUIREMENTS.md) (Draft 0.7) |
 | **Technology** | Tauri 2 + one TypeScript front end, decided after the [spike](../spike/RESULTS.md) |
@@ -24,7 +24,7 @@ checked it; then it is committed and pushed.
 | [S06](steps/S06-outline.md) | Outline sidebar and heading folding | Verified | cf50678 | 11 (S06-01 to S06-11), all decided |
 | [S07](steps/S07-formatting-toolbar.md) | Formatting toolbar and table tools | Verified | 0590958 | 11 (S07-01 to S07-11), all decided |
 | [S08](steps/S08-themes-and-styles.md) | Themes (light, dark, follow system) and styles | Verified | 8770e5c | 9 (S08-01 to S08-09), all decided |
-| [S09](steps/S09-settings-palette-integration.md) | Settings, command palette, window and default app | Not started | | |
+| [S09](steps/S09-settings-palette-integration.md) | Settings, command palette, window and default app | Verified | | 8 (S09-01 to S09-08), all decided |
 | [S10](steps/S10-resilience-and-performance.md) | External changes, resilience, performance | Not started | | |
 | [S11](steps/S11-rendered-find-history-print.md) | Find in Rendered view, link history, print | Not started | | |
 | [S12](steps/S12-packaging-and-release.md) | Packaging and release | Not started | | |
@@ -190,6 +190,7 @@ Decided or deferred items from the steps land here after each verification.
 | FR-SEARCH-01, -03 in Source/Split | S03 |
 | FR-SEARCH-01, -03 in Rendered | S11 |
 | FR-EXPORT-01 print / PDF | S11 |
+| FR-EXPORT-04 direct PDF export (added 2026-12-02) | S11 |
 | FR-APP-01, -03, -04 | S09 |
 | FR-CODE-09 code block language hints (added 2026-12-01) | S09 |
 | FR-STYLE-06 rendered width mode (added 2026-12-01) | S08 |
@@ -208,4 +209,4 @@ Decided or deferred items from the steps land here after each verification.
 | New: formatting toolbar, now Must (FR-EDIT-07) | S07 |
 | NFR-10 sleep, resume, crash | S01 (crash recovery), S10 |
 | NFR-11 no error pop-ups | S01 |
-| Later (C / phase 2) | FR-FILE-09, FR-MD-06, -07, FR-EDIT-04, -09, FR-CODE-06, -07, FR-MERMAID-05, FR-TABLE-04, FR-LINK-04, FR-SEARCH-02, FR-EXPORT-02, -03, NFR-07 |
+| Later (C / phase 2) | FR-FILE-09, FR-MD-06, -07, FR-EDIT-04, -09, -12 (paste rich text as Markdown, 2026-12-02), FR-CODE-06, -07, FR-MERMAID-05, FR-TABLE-04, FR-LINK-04, FR-SEARCH-02, FR-EXPORT-02, -03, NFR-07 |

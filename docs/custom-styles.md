@@ -22,6 +22,11 @@ Files are shared between people by copying them.
 - The file is read when you choose the style and again whenever it changes on disk while the style is
   active (checked about once a second), so you can edit it next to the open document and watch the result.
 - Your rules always win over the built-in ones, whatever their specificity.
+- **Settings win over styles.** A value the user sets in *Settings → Appearance* beats any style, built-in or custom:
+  *Body font* and *Monospace font* (they replace `--font-body` / `--font-mono` and the document's `font-family`), *Font size*,
+  *Zoom*, *Content width* and *Full width* (MdTiger appends one more stylesheet after yours with `!important` rules).
+  A setting that is empty (fonts) or still at its default (size 16, width 800, zoom 100 %) means "the style's own", so your
+  style can choose them. A font you set on a single element (say `h1 { font-family: Georgia }`) is your style's choice and stays.
 - If the file is deleted while it is active, MdTiger falls back to GitHub and says so in the status bar.
 
 ## Start from the template

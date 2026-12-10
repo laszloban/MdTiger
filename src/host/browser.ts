@@ -64,6 +64,36 @@ export function createBrowserHost(): Host {
     async settingsWrite(settings) {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings, null, 2));
     },
+    async settingsMtime() {
+      return null;
+    },
+    async settingsPath() {
+      return "";
+    },
+    async stateRead() {
+      try {
+        const v = JSON.parse(localStorage.getItem("mdtiger.state") ?? "null");
+        return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+      } catch {
+        return null;
+      }
+    },
+    async stateWrite(state) {
+      localStorage.setItem("mdtiger.state", JSON.stringify(state));
+    },
+    async clipboardText() {
+      return navigator.clipboard.readText();
+    },
+    async isDebugBuild() {
+      return true;
+    },
+    async logDir() {
+      return "";
+    },
+    async defaultAppStatus() {
+      return { isDefault: true, currentProgId: null };
+    },
+    async openDefaultAppsSettings() {},
     ready(info) {
       console.info(`[mdtiger] ready after ${info.msSinceNavigation.toFixed(0)} ms`);
     },

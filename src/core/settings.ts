@@ -8,6 +8,8 @@ import { log } from "./log";
 
 export type ThemeSetting = "system" | "light" | "dark";
 export type ModeSetting = "rendered" | "source" | "split";
+/** `last` opens new tabs in the mode used most recently. */
+export type DefaultModeSetting = ModeSetting | "last";
 export type WidthModeSetting = "fixed" | "tables" | "full";
 
 /** The mode a new, empty document (Ctrl+N) opens in: you can't type in Rendered, so it becomes Split. */
@@ -19,8 +21,8 @@ export interface Settings {
   theme: ThemeSetting;
   "outline.visible": boolean;
   "outline.width": number;
-  /** The mode new tabs open in. */
-  defaultMode: ModeSetting;
+  /** The mode new tabs open in; `last` = the mode last chosen (kept in the app state). */
+  defaultMode: DefaultModeSetting;
   /** Share of the width the source gets in Split mode (0.15 to 0.85). */
   "split.ratio": number;
   /** Line numbers in the source editor (read when a document is opened). */
@@ -41,6 +43,14 @@ export interface Settings {
   "content.widthMode": WidthModeSetting;
   /** Content zoom in percent, 50 to 300 (FR-STYLE-05). */
   zoom: number;
+  /** Reopen the tabs of the last session when started without files (FR-FILE-07). */
+  "session.reopen": boolean;
+  /** How many recent files the menu lists (FR-FILE-07). */
+  "recent.max": number;
+  /** Ask once per start whether MdTiger should be the default Markdown app (FR-APP-05). */
+  "defaultApp.ask": boolean;
+  /** Shortcut overrides by command id: a string replaces the defaults, null unbinds (FR-APP-03). */
+  keys: Record<string, string | null>;
   /** Experimental live preview in the source editor (needs a reload; no UI). */
   "experimental.livePreview": boolean;
 }
@@ -60,11 +70,15 @@ export const DEFAULTS: Readonly<Settings> = {
   "content.width": 800,
   "content.widthMode": "fixed",
   zoom: 100,
+  "session.reopen": true,
+  "recent.max": 10,
+  "defaultApp.ask": true,
+  keys: {},
   "experimental.livePreview": false,
 };
 
 const THEMES: readonly string[] = ["system", "light", "dark"];
-const MODES: readonly string[] = ["rendered", "source", "split"];
+const MODES: readonly string[] = ["rendered", "source", "split", "last"];
 const WIDTH_MODES: readonly string[] = ["fixed", "tables", "full"];
 export const ZOOM_MIN = 50;
 export const ZOOM_MAX = 300;
@@ -76,6 +90,8 @@ function valid(key: keyof Settings, value: unknown): boolean {
   if (key === "theme") return typeof value === "string" && THEMES.includes(value);
   if (key === "defaultMode") return typeof value === "string" && MODES.includes(value);
   if (key === "content.widthMode") return typeof value === "string" && WIDTH_MODES.includes(value);
+  if (key === "recent.max") return inRange(value, 1, 50) && Number.isInteger(value);
+  if (key === "keys") return !!value && typeof value === "object" && !Array.isArray(value);
   if (key === "zoom") return inRange(value, ZOOM_MIN, ZOOM_MAX);
   if (key === "font.size") return inRange(value, 8, 40);
   if (key === "content.width") return inRange(value, 320, 4000);
@@ -83,6 +99,16 @@ function valid(key: keyof Settings, value: unknown): boolean {
   if (key === "split.ratio") return typeof value === "number" && value >= 0.15 && value <= 0.85;
   if (key === "outline.width") return typeof value === "number" && Number.isFinite(value) && value > 0;
   return typeof value === typeof DEFAULTS[key];
+}
+
+/** Drops the shortcut overrides that are not a string or null (logged). */
+function cleanKeys(raw: Record<string, unknown>): Record<string, string | null> {
+  const out: Record<string, string | null> = {};
+  for (const [id, v] of Object.entries(raw)) {
+    if (v === null || typeof v === "string") out[id] = v;
+    else log.warn(`settings: ignoring invalid shortcut for "${id}"`);
+  }
+  return out;
 }
 
 type Handler<K extends keyof Settings> = (value: Settings[K], key: K) => void;
@@ -110,18 +136,43 @@ export class SettingsStore {
     } catch (e) {
       log.warn(`settings: could not read the settings file: ${e}`);
     }
-    const next: Settings = { ...DEFAULTS };
-    this.extra = {};
+    const { values, extra } = this.parse(stored);
+    this.values = values;
+    this.extra = extra;
+  }
+
+  /** The stored object merged over the defaults; a bad value falls back to its default (logged, the file is not touched). */
+  private parse(stored: Record<string, unknown> | null): { values: Settings; extra: Record<string, unknown> } {
+    const values: Settings = { ...DEFAULTS, keys: {} };
+    const extra: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(stored ?? {})) {
       if (k in DEFAULTS) {
         const key = k as keyof Settings;
-        if (valid(key, v)) (next as unknown as Record<string, unknown>)[key] = v;
-        else log.warn(`settings: ignoring invalid value for "${k}"`);
+        if (!valid(key, v)) log.warn(`settings: ignoring invalid value for "${k}"`);
+        else if (key === "keys") values.keys = cleanKeys(v as Record<string, unknown>);
+        else (values as unknown as Record<string, unknown>)[key] = v;
       } else {
-        this.extra[k] = v;
+        extra[k] = v;
       }
     }
-    this.values = next;
+    return { values, extra };
+  }
+
+  /** Takes over a settings file that changed on disk: every key whose value differs notifies its listeners. Nothing is written. */
+  reload(stored: Record<string, unknown> | null): void {
+    const { values, extra } = this.parse(stored);
+    this.extra = extra;
+    const old = this.values;
+    this.values = values;
+    for (const key of Object.keys(DEFAULTS) as (keyof Settings)[]) {
+      if (JSON.stringify(old[key]) === JSON.stringify(values[key])) continue;
+      for (const h of this.handlers.get(key) ?? []) (h as Handler<typeof key>)(values[key] as never, key);
+    }
+  }
+
+  /** A save is waiting for its debounce timer. */
+  get savePending(): boolean {
+    return this.timer !== null;
   }
 
   get<K extends keyof Settings>(key: K): Settings[K] {
@@ -134,7 +185,7 @@ export class SettingsStore {
       log.warn(`settings: refusing invalid value for "${key}"`);
       return;
     }
-    if (this.values[key] === value) return;
+    if (this.values[key] === value || (typeof value === "object" && JSON.stringify(this.values[key]) === JSON.stringify(value))) return;
     this.values[key] = value;
     for (const h of this.handlers.get(key) ?? []) (h as Handler<K>)(value, key);
     this.scheduleSave();

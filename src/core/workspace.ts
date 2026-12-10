@@ -20,6 +20,7 @@ import {
   type Draft,
   type DraftStorage,
   type DraftStore,
+  type Session,
 } from "./drafts";
 import { log } from "./log";
 import { modeForNewDoc } from "./settings";
@@ -46,6 +47,12 @@ export interface WorkspaceDeps {
   editorOptions?: () => EditorOptions;
   /** The mode new tabs open in (the `defaultMode` setting). */
   defaultMode?: () => Mode;
+  /** The session changed (tabs, order, active tab, modes): the app stores it for the next start (FR-FILE-07). */
+  persistSession?(session: Session): void;
+  /** A file was opened by the user or saved under a new name: it goes on the recent list (FR-FILE-07). */
+  recentFile?(path: string): void;
+  /** The user chose a view mode for a tab: the "last used mode" (FR-APP-04). */
+  modeChosen?(mode: Mode): void;
   /** Called for every new tab, after its views exist: gives the rendered view its interactive side (S05). */
   attachRendered?(doc: Doc): void;
   /** A link was Ctrl+clicked in the source editor of this tab. */
@@ -74,6 +81,10 @@ export class Workspace {
   private listeners = new Set<() => void>();
   private nextId = 1;
   private untitledCount = 0;
+  /** True while the tabs of the last session are being opened: the half-built session is not stored. */
+  private restoring = false;
+  /** Resolves when the background part of `restorePersisted` is done (tests wait for it). */
+  restored: Promise<void> = Promise.resolve();
 
   constructor(private readonly d: WorkspaceDeps) {}
 
@@ -216,6 +227,7 @@ export class Workspace {
   setMode(doc: Doc, mode: Mode): void {
     if (doc.mode === mode) return;
     doc.mode = mode;
+    this.d.modeChosen?.(mode);
     this.writeSessionNow();
     this.emit();
   }
@@ -223,10 +235,52 @@ export class Workspace {
   // ------------------------------------------------------------------ session
 
   private writeSessionNow(): void {
-    writeSession(this.d.session, {
+    const session: Session = {
       tabs: this.docs.map((x) => ({ path: x.path, id: x.id, mode: x.mode, fold: x.fold.outline.size ? [...x.fold.outline] : undefined })),
       active: this.activeId,
-    });
+    };
+    writeSession(this.d.session, session);
+    if (!this.restoring) this.d.persistSession?.(session);
+  }
+
+  /** Reopens the tabs of the last app session (FR-FILE-07): the active tab first, so the window is usable at once, the
+   *  others behind it (`restored` resolves when they are in). Files that are gone are skipped (logged, no hint).
+   *  Returns false if no tab could be opened. */
+  async restorePersisted(s: Session): Promise<boolean> {
+    const tabs = s.tabs.filter((t): t is typeof t & { path: string } => !!t.path);
+    const apply = (doc: Doc | null, t: (typeof tabs)[number]) => {
+      if (!doc) return;
+      if (t.mode === "rendered" || t.mode === "source" || t.mode === "split") doc.mode = t.mode;
+      if (Array.isArray(t.fold)) for (const k of t.fold) if (typeof k === "string") doc.fold.outline.add(k);
+    };
+    const first = tabs.find((t) => t.id === s.active) ?? tabs[tabs.length - 1];
+    if (!first) return false;
+    this.restoring = true;
+    // The active tab first; if its file is gone, the nearest one that still exists.
+    const order = [first, ...tabs.filter((t) => t !== first)];
+    let lead: (typeof tabs)[number] | null = null;
+    for (const t of order) {
+      const doc = await this.open(t.path, { activate: true, id: t.id, quiet: true });
+      apply(doc, t);
+      if (doc) {
+        lead = t;
+        break;
+      }
+    }
+    if (!lead) {
+      this.restoring = false;
+      return false;
+    }
+    const rest = tabs.filter((t) => t !== lead);
+    this.restored = (async () => {
+      for (const t of rest) apply(await this.open(t.path, { activate: false, id: t.id, quiet: true }), t);
+      this.reorder(tabs.map((t) => t.id));
+      this.restoring = false;
+      this.writeSessionNow();
+      this.emit();
+      log.info(`last session restored: ${this.docs.length} of ${tabs.length} tab(s)`);
+    })();
+    return true;
   }
 
   /** Reopens the tabs of the previous page load (after a renderer restart).
@@ -251,9 +305,11 @@ export class Workspace {
 
   /** Opens a file in a tab, or switches to its tab if it is open already. */
   async open(path: string, opts: { activate?: boolean; id?: string; quiet?: boolean } = {}): Promise<Doc | null> {
+    // `quiet` (a session restore): no hint for a missing file, not a "recent" event.
     const existing = this.findByPath(path);
     if (existing) {
       if (opts.activate !== false) this.activate(existing.id);
+      if (!opts.quiet) this.d.recentFile?.(path);
       return existing;
     }
     let data;
@@ -261,6 +317,10 @@ export class Workspace {
       data = await this.d.host.readFile(path);
     } catch (e) {
       const reason = e instanceof Error ? e.message : String(e);
+      if (opts.quiet) {
+        log.warn(`session: skipping ${path}: ${reason}`);
+        return null;
+      }
       log.error(`open failed: ${path}: ${reason}`);
       this.d.hint(`Cannot open ${fileName(path)}: ${reason}`);
       return null;
@@ -302,7 +362,10 @@ export class Workspace {
     if (opts.activate !== false) this.activeId = doc.id;
     this.writeSessionNow();
     this.emit();
-    if (!opts.quiet) log.info(`opened ${path}`);
+    if (!opts.quiet) {
+      log.info(`opened ${path}`);
+      this.d.recentFile?.(path);
+    }
     return doc;
   }
 
@@ -428,6 +491,7 @@ export class Workspace {
       this.d.notify(`Saved ${fileName(path)}. Invalid UTF-8 bytes in the original file were replaced with U+FFFD (�).`);
     }
     log.info(`saved ${path}`);
+    this.d.recentFile?.(path);
     // Typing during the write leaves the document dirty: keep its draft.
     if (doc.isDirty) this.scheduleDraft(doc);
     this.writeSessionNow();

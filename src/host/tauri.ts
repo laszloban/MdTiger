@@ -39,7 +39,16 @@ export function createTauriHost(): Host {
     onEvent(handler) {
       void listen<HostEvent>("host-event", (e) => handler(e.payload));
     },
-    settingsRead: () => invoke<Record<string, unknown> | null>("settings_read"),
+    settingsRead: (opts) => invoke<Record<string, unknown> | null>("settings_read", { reload: opts?.reload === true }),
+    settingsMtime: () => invoke<number | null>("settings_mtime"),
+    settingsPath: () => invoke<string>("settings_path"),
+    stateRead: () => invoke<Record<string, unknown> | null>("state_read"),
+    stateWrite: (state) => invoke<void>("state_write", { json: state }),
+    clipboardText: () => invoke<string>("clipboard_text"),
+    isDebugBuild: () => invoke<boolean>("is_debug_build"),
+    logDir: () => invoke<string>("log_dir"),
+    defaultAppStatus: () => invoke<{ isDefault: boolean; currentProgId: string | null }>("default_app_status"),
+    openDefaultAppsSettings: () => invoke<void>("open_default_apps_settings"),
     settingsWrite: (settings) => invoke<void>("settings_write", { json: settings }),
     fileUrl: (path) => convertFileSrc(path),
     openUrl: (url) => openUrl(url),

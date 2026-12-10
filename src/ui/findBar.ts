@@ -2,6 +2,7 @@
 // knows the `FindBackend` interface, so S11 can drive the Rendered view with
 // the same bar. See src/editor/find.ts for the source backend.
 
+import { shortcutTitle } from "./shortcutTitles";
 import { CaseSensitive, ChevronDown, ChevronRight, ChevronUp, createElement, Regex, WholeWord, X } from "lucide";
 import type { FindBackend, FindOptions } from "../editor/find";
 
@@ -78,7 +79,8 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
   bar.hidden = true;
   bar.setAttribute("role", "search");
 
-  const toggleReplace = iconButton("find-toggle-replace", "Show replace (Ctrl+H)", ChevronRight);
+  const toggleReplace = iconButton("find-toggle-replace", "Show replace", ChevronRight);
+  shortcutTitle(toggleReplace, "Show replace", "find.replace");
   const search = textInput("find-input", "Find");
   const caseBtn = iconButton("find-case", "Match case", CaseSensitive, true);
   const wordBtn = iconButton("find-word", "Whole word", WholeWord, true);
@@ -141,7 +143,8 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
 
   const setReplaceVisible = (visible: boolean) => {
     row2.hidden = !visible;
-    toggleReplace.title = visible ? "Hide replace" : "Show replace (Ctrl+H)";
+    if (visible) shortcutTitle(toggleReplace, "Hide replace");
+    else shortcutTitle(toggleReplace, "Show replace", "find.replace");
     toggleReplace.replaceChildren(createElement(visible ? ChevronDown : ChevronRight, { width: 16, height: 16 }));
   };
 

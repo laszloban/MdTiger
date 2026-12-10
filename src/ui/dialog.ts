@@ -22,6 +22,18 @@ export function isDialogOpen(): boolean {
   return open > 0;
 }
 
+/** An overlay (palette, settings, About) counts like a dialog: commands and shortcuts stand still behind it.
+ *  Returns the function that releases it. */
+export function holdOverlay(): () => void {
+  open++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    open--;
+  };
+}
+
 /** Shows the dialog and resolves with the id of the chosen button. */
 export function showDialog<T extends string>(opts: DialogOptions<T>): Promise<T> {
   return new Promise((resolve) => {

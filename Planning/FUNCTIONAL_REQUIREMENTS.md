@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft 0.7 – technology decided (Tauri 2); additions from the spike review (2026-11-25); FR-CODE-09, FR-STYLE-06 and FR-APP-07 added (2026-12-01) |
+| **Status** | Draft 0.7 – technology decided (Tauri 2); additions from the spike review (2026-11-25); FR-CODE-09, FR-STYLE-06 and FR-APP-07 added (2026-12-01); FR-EXPORT-04 added (2026-12-02) |
 | **Date** | 2026-11-25 |
 | **Predecessor** | An earlier internal study on extending Zettlr (2026-09/10); not included here |
 | **Next step** | Implementation, see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
@@ -100,6 +100,7 @@ must leave room for it.
 | FR-EDIT-09 | C | Spell checking (English and Hungarian), off by default. |
 | FR-EDIT-10 | M | **Clickable task-list checkboxes:** GitHub-style task items (`- [ ] item`, `- [x] item`, including nested and numbered ones such as `1. [ ] item`) are shown as real checkboxes in Rendered, Side-by-side and (later) Live preview modes. Clicking one ticks or unticks it, and only the `[ ]` ↔ `[x]` character changes in the source (FR-FILE-03). Each click is one undo step, the document is marked as having unsaved changes, and the outline and scroll position stay put. Both `[x]` and `[X]` count as ticked, and the existing case is kept when unticking and ticking again. |
 | FR-EDIT-11 | S | In Source mode, a keyboard shortcut (e.g. Ctrl+Enter) and a toolbar button toggle the task checkbox on the current line or the selected lines. On a plain list item, the shortcut turns it into a task item. |
+| FR-EDIT-12 | C | **Paste rich text as Markdown** (added 2026-12-02). Pasting HTML from the clipboard (Word, a browser) in Source or Split converts it to Markdown: headings, bold and italic, lists, links and tables. Plain-text paste stays the default until then. One undo step. |
 
 ### 3.4 Heading navigation and folding (FR-NAV)
 
@@ -189,6 +190,7 @@ must leave room for it.
 | ID | Pri | Requirement |
 |---|---|---|
 | FR-EXPORT-01 | S | Print, or export to PDF, using the active rendering style, with Mermaid diagrams included. |
+| FR-EXPORT-04 | S | **Export to PDF** directly, without the print dialog: a save dialog suggests the document's name and folder with `.pdf`; the PDF looks like the print (FR-EXPORT-01), `http(s)` links in it are clickable, and the page size (A4 default, Letter) and margins come from settings. Untitled documents suggest the documents folder. Added 2026-12-02. |
 | FR-EXPORT-02 | C | Export to a self-contained HTML file. |
 | FR-EXPORT-03 | C | Copy the selection as rich text (HTML), so it pastes formatted into Outlook, Teams or Word. Exception: code-block content is always plain text (FR-CODE-08). In a selection that mixes normal text and a code block, the code part goes in as unformatted monospace text. |
 

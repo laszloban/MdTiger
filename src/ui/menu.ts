@@ -4,6 +4,7 @@
 
 import { Check, createElement, Menu as MenuIcon, type IconNode } from "lucide";
 import type { CommandRegistry } from "../core/commands";
+import { formatShortcut } from "../core/keys";
 
 export interface MenuItem {
   /** A command id: the item runs it, shows its shortcut, and is disabled with it. */
@@ -17,18 +18,19 @@ export interface MenuItem {
   separator?: boolean;
   /** A small heading above this item (also draws a separator unless it is the first item). */
   section?: string;
+  /** Greyed out and inert. */
+  disabled?: boolean;
+  /** Muted text at the right instead of a shortcut (the folder of a recent file). */
+  detail?: string;
+  /** Greyed but still clickable (a recent file that is gone: the click explains and removes it). */
+  missing?: boolean;
+  /** Tooltip. */
+  title?: string;
   /** Shows a check mark (and role menuitemradio): the current choice of a group. */
   checked?: boolean;
 }
 
-/** "Mod-Shift-s" → "Ctrl+Shift+S". */
-export function formatShortcut(shortcut: string): string {
-  return shortcut
-    .replace(/@(?=[0-9]$)/, "")
-    .replace(/^Mod-/, "Ctrl+")
-    .replace(/-(?=.)/g, "+")
-    .replace(/\+([a-z])$/, (_, c: string) => `+${c.toUpperCase()}`);
-}
+export { formatShortcut };
 
 export interface MenuHandle {
   button: HTMLButtonElement;
@@ -102,7 +104,9 @@ export function createMenu(parent: HTMLElement, registry: CommandRegistry, items
       b.className = "menu-item";
       b.setAttribute("role", item.checked === undefined ? "menuitem" : "menuitemradio");
       if (item.checked !== undefined) b.setAttribute("aria-checked", String(item.checked));
-      b.disabled = item.command ? !registry.isEnabled(item.command) : false;
+      b.disabled = item.disabled || (item.command ? !registry.isEnabled(item.command) : false);
+      if (item.missing) b.classList.add("menu-missing");
+      if (item.title) b.title = item.title;
       if (item.checked !== undefined) {
         const mark = document.createElement("span");
         mark.className = "menu-check";
@@ -113,10 +117,16 @@ export function createMenu(parent: HTMLElement, registry: CommandRegistry, items
       label.className = "menu-label";
       label.textContent = item.label ?? cmd?.label ?? "";
       b.append(label);
-      if (cmd?.shortcut) {
+      const shortcut = item.command ? registry.shortcutOf(item.command) : undefined;
+      if (item.detail) {
+        const d = document.createElement("span");
+        d.className = "menu-shortcut menu-detail";
+        d.textContent = item.detail;
+        b.append(d);
+      } else if (shortcut) {
         const k = document.createElement("span");
         k.className = "menu-shortcut";
-        k.textContent = formatShortcut(cmd.shortcut);
+        k.textContent = formatShortcut(shortcut);
         b.append(k);
       }
       b.addEventListener("click", () => {

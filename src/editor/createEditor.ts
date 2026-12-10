@@ -2,10 +2,11 @@
 
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { bracketMatching, HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { EditorState, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, rectangularSelection } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
 import type { LineSeparator } from "../core/doc";
+import { fenceLanguageSupport } from "./fenceLanguages";
 import { findExtension } from "./find";
 import { foldingExtensions } from "./folding";
 import { listShiftTab, listTab } from "./lists";
@@ -17,6 +18,13 @@ export interface EditorOptions {
   lineNumbers: boolean;
   /** `experimental.livePreview` */
   livePreview: boolean;
+}
+
+/** Line numbers can be switched on and off in a live editor (the settings panel does). */
+const lineNumberSlot = new Compartment();
+
+export function setLineNumbers(view: EditorView, on: boolean): void {
+  view.dispatch({ effects: lineNumberSlot.reconfigure(on ? lineNumbers() : []) });
 }
 
 export const DEFAULT_EDITOR_OPTIONS: EditorOptions = { lineNumbers: false, livePreview: false };
@@ -77,7 +85,8 @@ export function createEditorState(
       bracketMatching(),
       findExtension(),
       foldingExtensions(),
-      options.lineNumbers ? lineNumbers() : [],
+      fenceLanguageSupport(),
+      lineNumberSlot.of(options.lineNumbers ? lineNumbers() : []),
       options.livePreview ? livePreview((u) => u) : [],
       ...extra,
     ],

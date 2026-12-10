@@ -8,6 +8,7 @@
 // refreshed); the rows are a windowed list (a 2 MB document has 10,000
 // headings), so the DOM holds only the rows in view.
 
+import { shortcutTitle } from "../ui/shortcutTitles";
 import type { Text } from "@codemirror/state";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, createElement, PanelLeft } from "lucide";
 import type { Doc } from "../core/doc";
@@ -124,7 +125,7 @@ export function mountOutline(layout: Layout, ws: Workspace, settings: SettingsSt
   toggleBtn.type = "button";
   toggleBtn.id = "outline-toggle";
   toggleBtn.className = "icon-button";
-  toggleBtn.title = "Outline (Ctrl+Shift+O)";
+  shortcutTitle(toggleBtn, "Outline", "outline.toggle");
   toggleBtn.setAttribute("aria-label", "Outline");
   toggleBtn.append(icon(PanelLeft, 18));
   const menuWrap = layout.toolbar.querySelector("#app-menu-button")?.parentElement;

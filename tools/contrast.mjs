@@ -19,6 +19,7 @@ const BACKGROUNDS = ["bg", "bg-chrome", "bg-sidebar", "bg-code"];
 /** [foreground token, background tokens, minimum ratio] */
 export const PAIRS = [
   ["fg", [...BACKGROUNDS, "bg-zebra", "bg-tab-active"], TEXT],
+  ["caret", [...BACKGROUNDS, "bg-zebra"], UI],
   ["fg-muted", BACKGROUNDS, TEXT],
   ["fg-on-accent", ["accent"], TEXT],
   ["accent-text", ["bg", "bg-code"], TEXT],

@@ -18,6 +18,12 @@ fn file_in(dir: &Path) -> PathBuf {
 /// Returns the stored settings, or `None` if the file is missing or can't be
 /// parsed. An unparsable file is kept as `settings.json.bad`.
 pub fn read_from(dir: &Path) -> Option<Value> {
+    read_with(dir, true)
+}
+
+/// Like `read_from`; with `quarantine` false an unusable file is left where it is (a reload while the
+/// user is still editing the file: a half-typed line must not make the file vanish).
+pub fn read_with(dir: &Path, quarantine: bool) -> Option<Value> {
     let path = file_in(dir);
     let bytes = match fs::read(&path) {
         Ok(b) => b,
@@ -38,6 +44,10 @@ pub fn read_from(dir: &Path) -> Option<Value> {
                 Err(e) => e.to_string(),
                 _ => "not a JSON object".to_string(),
             };
+            if !quarantine {
+                logging::warn(&format!("settings: the file on disk is not usable right now ({reason}); keeping the current settings"));
+                return None;
+            }
             let bad = dir.join(format!("{FILE_NAME}.bad"));
             let _ = fs::remove_file(&bad);
             match fs::rename(&path, &bad) {
@@ -71,8 +81,8 @@ pub fn write_to(dir: &Path, value: &Value) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn settings_read() -> Option<Value> {
-    read_from(&profile::settings_dir())
+pub fn settings_read(reload: Option<bool>) -> Option<Value> {
+    read_with(&profile::settings_dir(), reload != Some(true))
 }
 
 #[tauri::command]
@@ -109,6 +119,15 @@ mod tests {
         assert!(read_from(dir.path()).is_none());
         assert!(!dir.path().join("settings.json").exists());
         assert_eq!(fs::read_to_string(dir.path().join("settings.json.bad")).unwrap(), "{ not json");
+    }
+
+    #[test]
+    fn a_reload_leaves_an_unusable_file_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("settings.json"), "{ half typed").unwrap();
+        assert!(read_with(dir.path(), false).is_none());
+        assert!(dir.path().join("settings.json").exists());
+        assert!(!dir.path().join("settings.json.bad").exists());
     }
 
     #[test]

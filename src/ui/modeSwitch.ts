@@ -5,19 +5,19 @@
 
 import { BookOpen, Code, Columns2, createElement, type IconNode } from "lucide";
 import type { Mode } from "../core/doc";
+import { shortcutTitle } from "./shortcutTitles";
 
 interface ModeInfo {
   mode: Mode;
   label: string;
   icon: IconNode;
   command: string;
-  shortcut: string;
 }
 
 export const MODE_INFO: readonly ModeInfo[] = [
-  { mode: "rendered", label: "Rendered", icon: BookOpen, command: "view.rendered", shortcut: "Ctrl+1" },
-  { mode: "source", label: "Source", icon: Code, command: "view.source", shortcut: "Ctrl+2" },
-  { mode: "split", label: "Split", icon: Columns2, command: "view.split", shortcut: "Ctrl+3" },
+  { mode: "rendered", label: "Rendered", icon: BookOpen, command: "view.rendered" },
+  { mode: "source", label: "Source", icon: Code, command: "view.source" },
+  { mode: "split", label: "Split", icon: Columns2, command: "view.split" },
 ];
 
 export interface ModeSwitch {
@@ -37,7 +37,7 @@ export function mountModeSwitch(parent: HTMLElement, onSelect: (mode: Mode) => v
     b.id = `mode-${info.mode}`;
     b.className = "mode-button";
     b.dataset.mode = info.mode;
-    b.title = `${info.label} (${info.shortcut})`;
+    shortcutTitle(b, info.label, info.command);
     b.setAttribute("aria-pressed", "false");
     b.append(createElement(info.icon, { width: 16, height: 16 }));
     const label = document.createElement("span");

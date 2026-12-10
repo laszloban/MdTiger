@@ -20,6 +20,8 @@ export interface Command {
   altShortcuts?: string[];
   run: () => void | Promise<void>;
   enabled?: () => boolean;
+  /** Why the command is unavailable now (the palette shows it next to the greyed entry); null when it is available. */
+  whyDisabled?: () => string | null;
 }
 
 interface ParsedShortcut {
@@ -94,18 +96,76 @@ export function matchesShortcut(p: ParsedShortcut, e: KeyboardEvent): boolean {
   return k === p.key;
 }
 
+/** The user's changes to the default shortcuts: a string replaces them all, `null` unbinds. */
+export type ShortcutOverrides = Readonly<Record<string, string | null>>;
+
 export class CommandRegistry {
   private readonly commands = new Map<string, Command>();
   private readonly shortcuts = new Map<string, ParsedShortcut[]>();
+  private overrides: ShortcutOverrides = {};
+  private readonly shortcutListeners = new Set<() => void>();
 
   constructor(private readonly isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform)) {}
 
   register(command: Command): void {
     if (this.commands.has(command.id)) log.warn(`command "${command.id}" registered twice; the later one wins`);
     this.commands.set(command.id, command);
+    this.bind(command);
+  }
+
+  private bind(command: Command): void {
     this.shortcuts.delete(command.id);
-    const all = [...(command.shortcut ? [command.shortcut] : []), ...(command.altShortcuts ?? [])];
+    const all = this.shortcutsOf(command.id);
     if (all.length) this.shortcuts.set(command.id, all.map((s) => parseShortcut(s, this.isMac)));
+  }
+
+  /** The shortcuts a command has now: the user's override, or its defaults. */
+  shortcutsOf(id: string): string[] {
+    const c = this.commands.get(id);
+    if (!c) return [];
+    const o = this.overrides[id];
+    if (o === undefined) return this.defaultShortcutsOf(id);
+    return o === null ? [] : [o];
+  }
+
+  /** The command's own shortcuts, as registered. */
+  defaultShortcutsOf(id: string): string[] {
+    const c = this.commands.get(id);
+    return c ? [...(c.shortcut ? [c.shortcut] : []), ...(c.altShortcuts ?? [])] : [];
+  }
+
+  /** The shortcut to show for a command (menus, tooltips). */
+  shortcutOf(id: string): string | undefined {
+    return this.shortcutsOf(id)[0];
+  }
+
+  /** Every command's current shortcuts, for conflict checks. */
+  shortcutTable(): Map<string, string[]> {
+    return new Map([...this.commands.keys()].map((id) => [id, this.shortcutsOf(id)]));
+  }
+
+  /** Replaces the user's overrides (FR-APP-03). Overrides that do not parse are skipped and logged. */
+  setOverrides(overrides: ShortcutOverrides): void {
+    const clean: Record<string, string | null> = {};
+    for (const [id, v] of Object.entries(overrides)) {
+      if (v === null) clean[id] = null;
+      else {
+        try {
+          parseShortcut(v, this.isMac);
+          clean[id] = v;
+        } catch (e) {
+          log.warn(`shortcut for "${id}" ignored: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+    }
+    this.overrides = clean;
+    for (const c of this.commands.values()) this.bind(c);
+    for (const cb of this.shortcutListeners) cb();
+  }
+
+  /** Called after the overrides changed (tooltips and menus refresh from here). */
+  onShortcutsChange(cb: () => void): void {
+    this.shortcutListeners.add(cb);
   }
 
   list(): Command[] {

@@ -66,6 +66,7 @@ export function buildLayout(host: HTMLElement, settings: Pick<SettingsStore, "ge
   title.textContent = "Open a Markdown file";
   const hint = el("p", undefined, "empty-hint");
   const kbd = el("kbd");
+  kbd.dataset.kbdCommand = "file.open";
   kbd.textContent = "Ctrl+O";
   hint.append(kbd);
   emptyState.append(logo, title, hint);

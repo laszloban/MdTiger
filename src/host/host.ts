@@ -52,8 +52,25 @@ export interface Host {
   draftRemove(key: string): Promise<void>;
   onEvent(handler: (e: HostEvent) => void): void;
   /** The stored settings object, or null if there is none (or it was unusable). */
-  settingsRead(): Promise<Record<string, unknown> | null>;
+  settingsRead(opts?: { reload?: boolean }): Promise<Record<string, unknown> | null>;
   settingsWrite(settings: Record<string, unknown>): Promise<void>;
+  /** Modification time (ms) of settings.json, or null if there is no file. Polled to notice edits on disk. */
+  settingsMtime(): Promise<number | null>;
+  /** The path of settings.json (the file is created if it is missing). */
+  settingsPath(): Promise<string>;
+  /** What the app remembers between runs (recent files, last session, last mode); null if there is nothing yet. */
+  stateRead(): Promise<Record<string, unknown> | null>;
+  stateWrite(state: Record<string, unknown>): Promise<void>;
+  /** The text on the clipboard (WebView2 would ask the user before a page may read it). */
+  clipboardText(): Promise<string>;
+  /** True in a debug build of the shell (Shift+right-click keeps the built-in menu there, for Inspect). */
+  isDebugBuild(): Promise<boolean>;
+  /** The folder of the log files. */
+  logDir(): Promise<string>;
+  /** Whether MdTiger is the default app for .md files (FR-APP-05). */
+  defaultAppStatus(): Promise<{ isDefault: boolean; currentProgId: string | null }>;
+  /** Opens Windows' Default apps page. */
+  openDefaultAppsSettings(): Promise<void>;
   /** Called once the first frame is painted: the shell shows its window. */
   ready(info: { msSinceNavigation: number }): void;
   log(level: LogLevel, message: string): void;

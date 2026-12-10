@@ -413,14 +413,37 @@ kbd:not(.rendered kbd) {
 .cm-content {
   padding: 12px 16px;
 }
+/* The text cursor follows the theme (CodeMirror's own is black); text inputs too. */
+.cm-editor .cm-scroller .cm-cursor,
+.cm-editor .cm-scroller .cm-dropCursor {
+  border-left-color: var(--caret);
+}
+.cm-editor .cm-content {
+  caret-color: var(--caret);
+}
+input,
+textarea {
+  caret-color: var(--caret);
+}
 
 /* Banner */
-#banner {
+#banner,
+#app-banner {
   display: flex;
   align-items: center;
   gap: 8px;
 }
+#app-banner {
+  flex: none;
+  padding: 6px 12px;
+  background: var(--bg-chrome);
+  border-bottom: 1px solid var(--border);
+}
+#app-banner-text {
+  margin-right: 4px;
+}
 #banner button,
+#app-banner button,
 #dialog button {
   font: inherit;
   padding: 2px 10px;
@@ -431,6 +454,7 @@ kbd:not(.rendered kbd) {
   cursor: pointer;
 }
 #banner button:hover,
+#app-banner button:hover,
 #dialog button:hover {
   background: var(--bg-hover);
 }
@@ -1384,4 +1408,400 @@ kbd:not(.rendered kbd) {
 }
 :focus-visible {
   outline-color: var(--focus-ring);
+}
+
+/* ---------------------------------------------------------------- S09 */
+/* Overlays: command palette, settings, About. The dialog (z-index 100) stays above them. */
+#palette-overlay,
+#settings-overlay,
+#about-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: center;
+  background: var(--overlay);
+}
+#palette-overlay {
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+#settings-overlay,
+#about-overlay {
+  align-items: center;
+}
+#palette,
+#settings,
+#about {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  color: var(--fg);
+}
+
+/* Command palette */
+#palette {
+  width: min(620px, calc(100vw - 32px));
+  overflow: hidden;
+}
+#palette-input {
+  display: block;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 14px;
+}
+#palette-input:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+#palette-list {
+  max-height: min(380px, 55vh);
+  overflow-y: auto;
+  padding: 4px;
+}
+.palette-item {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.palette-item[aria-selected="true"] {
+  background: var(--bg-hover);
+  border-left-color: var(--accent);
+}
+.palette-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-shortcut,
+.palette-reason {
+  flex: none;
+  color: var(--fg-muted);
+}
+.palette-reason {
+  font-style: italic;
+}
+.palette-item.disabled {
+  color: var(--fg-muted);
+  cursor: default;
+}
+.palette-empty {
+  padding: 12px;
+  color: var(--fg-muted);
+}
+
+/* Settings panel */
+#settings {
+  display: flex;
+  flex-direction: column;
+  width: min(860px, calc(100vw - 32px));
+  height: min(600px, calc(100vh - 48px));
+}
+#settings-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 18px;
+  border-bottom: 1px solid var(--border);
+}
+#settings-title {
+  margin: 0;
+  font-size: 15px;
+}
+#settings-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+#settings-nav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 190px;
+  padding: 8px;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+}
+.settings-nav-item {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.settings-nav-item:hover {
+  background: var(--bg-hover);
+}
+.settings-nav-item[aria-current="true"] {
+  background: var(--bg-hover);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+#settings-content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 12px 20px 20px;
+}
+.settings-section {
+  display: flex;
+  flex-direction: column;
+}
+.set-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 7px 0;
+}
+.set-label {
+  flex: none;
+  width: 200px;
+  padding-top: 4px;
+}
+.set-control {
+  flex: 1;
+  min-width: 0;
+}
+.set-hint {
+  margin-top: 3px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+#settings select,
+#settings input[type="text"],
+#settings input[type="number"],
+#settings input[type="search"] {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+#settings input[type="text"] {
+  width: 100%;
+  max-width: 340px;
+}
+#settings input[type="number"] {
+  width: 90px;
+}
+#settings input[type="checkbox"] {
+  margin: 6px 0 0;
+  accent-color: var(--accent);
+}
+#settings select:focus,
+#settings input:focus,
+.set-button:focus-visible,
+.key-cell:focus-visible,
+.settings-nav-item:focus-visible,
+.link-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.set-button,
+#about button,
+.key-message button {
+  padding: 3px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.set-button:hover,
+#about button:hover,
+.key-message button:hover {
+  background: var(--bg-hover);
+}
+#about button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--fg-on-accent);
+}
+
+/* Keyboard shortcut editor */
+#keys-top {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#keys-filter {
+  flex: 1;
+}
+.key-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, auto) 60px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.key-row.changed .key-label {
+  box-shadow: inset 3px 0 0 var(--accent);
+  padding-left: 8px;
+}
+.key-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.key-cell {
+  justify-self: start;
+  min-width: 140px;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.key-cell.unset {
+  color: var(--fg-muted);
+}
+.key-cell.recording {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.key-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.key-actions .icon-button {
+  width: 24px;
+  height: 24px;
+}
+.key-message {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 4px;
+  color: var(--danger);
+}
+.key-none {
+  padding: 12px 0;
+  color: var(--fg-muted);
+}
+
+/* About */
+#about {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 22px 24px 18px;
+  text-align: center;
+}
+#about h2 {
+  margin: 8px 0 2px;
+  font-size: 18px;
+}
+#about p {
+  margin: 0;
+  color: var(--fg-muted);
+}
+#about-links {
+  display: flex;
+  gap: 16px;
+  margin: 12px 0 14px;
+}
+#about .link-button,
+.link-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Recent files in the app menu */
+.menu-missing .menu-label {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+.menu-detail {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+}
+.menu-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Context menu (FR-APP-07) */
+.context-menu {
+  position: fixed;
+  z-index: 120;
+  min-width: 200px;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+}
+.context-menu .ctx-item.active:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+/* Code block language hints (FR-CODE-09): CodeMirror's completion list in the app colours */
+.cm-tooltip.cm-tooltip-autocomplete {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  color: var(--fg);
+}
+.cm-tooltip.cm-tooltip-autocomplete > ul {
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  max-height: 14em;
+}
+.cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  padding: 2px 10px;
+  color: var(--fg);
+}
+.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--bg-hover);
+  box-shadow: inset 3px 0 0 var(--accent);
+  color: var(--fg);
+}
+.cm-tooltip-autocomplete .cm-completionDetail {
+  margin-left: 12px;
+  color: var(--fg-muted);
+  font-style: normal;
+}
+.cm-completionMatchedText {
+  text-decoration: none;
+  font-weight: 700;
+}
+.cm-unknown-lang {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--fg-muted);
+  text-underline-offset: 3px;
 }

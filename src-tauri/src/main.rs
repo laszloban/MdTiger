@@ -9,8 +9,11 @@ mod logging;
 mod profile;
 mod recovery;
 mod settings;
+mod state;
 mod styles;
+mod system;
 mod theme;
+mod window;
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -94,7 +97,9 @@ fn close_response(window: tauri::WebviewWindow, state: State<AppState>, allow: b
 fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     use tauri::{DragDropEvent, WindowEvent};
     match event {
+        WindowEvent::Moved(_) | WindowEvent::Resized(_) => window::capture(window, false),
         WindowEvent::CloseRequested { api, .. } => {
+            window::capture(window, true);
             let app = window.app_handle();
             let state = app.state::<AppState>();
             // Before the front end is up there is nothing to ask.
@@ -194,6 +199,9 @@ fn main() {
                 window = window.icon(icon.clone())?;
             }
             let window = window.build()?;
+            // Position, size and maximised state come back before the window is shown (FR-APP-04).
+            window::restore(&window);
+            window::start_saver();
             recovery::install(&window);
 
             let handle = app.handle().clone();
@@ -226,12 +234,23 @@ fn main() {
             close_response,
             settings::settings_read,
             settings::settings_write,
+            state::state_read,
+            state::state_write,
+            system::default_app_status,
+            system::open_default_apps_settings,
+            system::settings_path,
+            system::settings_mtime,
+            system::log_dir,
+            system::is_debug_build,
+            system::clipboard_text,
             log_msg,
             app_ready,
             theme::set_window_theme,
             styles::styles_dir,
             styles::styles_list,
             styles::style_read,
+            window::test_set_window,
+            window::test_get_window,
             test_panic
         ])
     } else {
@@ -251,6 +270,15 @@ fn main() {
             close_response,
             settings::settings_read,
             settings::settings_write,
+            state::state_read,
+            state::state_write,
+            system::default_app_status,
+            system::open_default_apps_settings,
+            system::settings_path,
+            system::settings_mtime,
+            system::log_dir,
+            system::is_debug_build,
+            system::clipboard_text,
             log_msg,
             app_ready,
             theme::set_window_theme,
@@ -281,5 +309,24 @@ mod capability_tests {
             .collect();
         assert!(perms.iter().any(|p| p == "opener:allow-open-url"));
         assert!(perms.iter().any(|p| p == "opener:allow-default-urls"));
+    }
+
+    /// The test-mode and the normal handler lists must hold the same commands (the test one only adds `test_*`): a command
+    /// missing from the normal list works in every end-to-end test and fails in the real app ("Command ... not found").
+    #[test]
+    fn handler_lists_match() {
+        let src = include_str!("main.rs");
+        let list = |after: &str| -> Vec<String> {
+            let start = src.find(after).expect("handler list") + after.len();
+            let body = &src[start..src[start..].find("])").map(|i| start + i).expect("end of list")];
+            body.split(',').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect()
+        };
+        let test_list = list("if test_mode {\n        logging::info(\"test mode: test_panic command registered\");\n        builder.invoke_handler(tauri::generate_handler![");
+        let normal = list("} else {\n        builder.invoke_handler(tauri::generate_handler![");
+        let is_test_only = |c: &&String| c.contains("test_");
+        let missing: Vec<_> = test_list.iter().filter(|c| !is_test_only(c) && !normal.contains(c)).collect();
+        assert!(missing.is_empty(), "missing from the normal handler list: {missing:?}");
+        let extra: Vec<_> = normal.iter().filter(|c| !test_list.contains(c)).collect();
+        assert!(extra.is_empty(), "only in the normal handler list: {extra:?}");
     }
 }

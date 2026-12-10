@@ -21,6 +21,8 @@ tauri-plugin-opener = "2.7.3"
 # Same versions Tauri/wry use, to reach the WebView2 ProcessFailed event.
 webview2-com = "0.39"
 windows-core = "0.62"
+# The text on the clipboard, for Paste in the context menu.
+clipboard-win = "5"
 
 [dev-dependencies]
 tempfile = "3"

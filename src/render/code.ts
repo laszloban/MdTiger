@@ -3,8 +3,7 @@
 // hover copy button, and the rule that copying from a code block gives plain
 // text only.
 
-import { LanguageDescription } from "@codemirror/language";
-import { languages } from "@codemirror/language-data";
+import { languageFor } from "../editor/fenceLanguages";
 import { classHighlighter, highlightCode } from "@lezer/highlight";
 import type { Parser } from "@lezer/common";
 
@@ -15,34 +14,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 // ------------------------------------------------------------ languages
 
-/** Names documents use that the language data does not list under that spelling. */
-const ALIASES: Record<string, string> = {
-  ps1: "powershell",
-  pwsh: "powershell",
-  psm1: "powershell",
-  posh: "powershell",
-  console: "shell",
-  terminal: "shell",
-  patch: "diff",
-  udiff: "diff",
-  cs: "csharp",
-  "c#": "csharp",
-  docker: "dockerfile",
-  ini: "properties",
-  cfg: "properties",
-  conf: "properties",
-};
-
-/** The language description for a fence's language tag, or null (plain monospace). */
-export function languageFor(lang: string): LanguageDescription | null {
-  const name = ALIASES[lang.toLowerCase()] ?? lang;
-  return (
-    LanguageDescription.matchLanguageName(languages, name, true) ??
-    LanguageDescription.matchLanguageName(languages, lang, true) ??
-    // Some tags are file extensions (`md`, `ps1`, `yml`).
-    LanguageDescription.matchFilename(languages, `file.${lang}`)
-  );
-}
+export { languageFor };
 
 const parsers = new Map<string, Promise<Parser | null>>();
 
@@ -94,6 +66,17 @@ export async function copyPlain(text: string): Promise<void> {
     ta.remove();
     document.removeEventListener("copy", onCopy);
   }
+}
+
+/** Selects the text of the document in a rendered pane, not the app around it. */
+export function selectRenderedDocument(pane: HTMLElement): void {
+  const doc = pane.querySelector(".rendered-doc") ?? pane;
+  const sel = getSelection();
+  if (!sel) return;
+  const range = document.createRange();
+  range.selectNodeContents(doc);
+  sel.removeAllRanges();
+  sel.addRange(range);
 }
 
 /** Shows "Copied" on a copy button for a moment. */
