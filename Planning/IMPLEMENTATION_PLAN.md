@@ -4,6 +4,7 @@
 |---|---|
 | **Status** | v1.0 – S01–S09 verified, ready to start S10 |
 | **Date** | 2026-11-25 |
+| **Handoff** | [HANDOFF.md](HANDOFF.md): state, decisions, rules and setup for continuing on another machine (2026-12-11) |
 | **What to build** | [FUNCTIONAL_REQUIREMENTS.md](FUNCTIONAL_REQUIREMENTS.md) (Draft 0.7) |
 | **Technology** | Tauri 2 + one TypeScript front end, decided after the [spike](../spike/RESULTS.md) |
 | **Scope** | Phase 1: every **M** and **S** requirement. **C** items and live preview (phase 2) are out, but NFR-09 keeps live preview possible. |
