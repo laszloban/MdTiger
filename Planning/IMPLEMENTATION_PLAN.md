@@ -210,4 +210,4 @@ Decided or deferred items from the steps land here after each verification.
 | New: formatting toolbar, now Must (FR-EDIT-07) | S07 |
 | NFR-10 sleep, resume, crash | S01 (crash recovery), S10 |
 | NFR-11 no error pop-ups | S01 |
-| Later (C / phase 2) | FR-FILE-09, FR-MD-06, -07, FR-EDIT-04, -09, -12 (paste rich text as Markdown, 2026-12-02), FR-CODE-06, -07, FR-MERMAID-05, FR-TABLE-04, FR-LINK-04, FR-SEARCH-02, FR-EXPORT-02, -03, NFR-07 |
+| Later (C / phase 2) | FR-FILE-09, FR-MD-06 (inline TeX math with MathJax, 2026-12-12), -07, FR-EDIT-04, -09, -12 (paste rich text as Markdown, 2026-12-02), FR-CODE-06, -07, FR-MERMAID-05, FR-TABLE-04, FR-LINK-04, FR-SEARCH-02, FR-EXPORT-02, -03, NFR-07 |

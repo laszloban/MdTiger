@@ -46,6 +46,7 @@ Requirements added during implementation (all already in the step files):
 | FR-APP-07 | Own context menu, WebView2's never shown | S09 (done) |
 | FR-EXPORT-04 | Export to PDF directly (WebView2 `PrintToPdf`), A4 default | **S11** |
 | FR-EDIT-12 | Paste rich text (Word, browser) as Markdown | Phase 2 (C) |
+| FR-MD-06 | Inline TeX math (`$…$`, `$$…$$`) rendered with MathJax | Phase 2 (C) |
 
 ## 3. How the work is run
 
@@ -193,7 +194,7 @@ still don't run them while the owner is working *inside* the VM.
   (`system::PROG_ID`, S09-07). *Make default…* currently falls back to the
   general Default apps page until the app is registered.
 - Phase 2 backlog (C items): live preview, paste rich text as Markdown
-  (FR-EDIT-12), self-contained HTML export, copy as rich text, Mermaid
+  (FR-EDIT-12), inline TeX math with MathJax (FR-MD-06), self-contained HTML export, copy as rich text, Mermaid
   colours from the theme tokens (S08-07), and the rest of plan §8's
   "Later" row.
 - Not yet decided: nothing blocking. Each step's §7 holds its decided

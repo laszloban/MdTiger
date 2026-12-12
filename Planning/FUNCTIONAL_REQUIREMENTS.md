@@ -82,7 +82,7 @@ must leave room for it.
 | FR-MD-03 | M | YAML front matter is recognized. It isn't rendered as body text; it is shown collapsed or styled as metadata. |
 | FR-MD-04 | S | Footnotes, and heading anchors generated the GitHub way, so `[x](#some-heading)` links work. |
 | FR-MD-05 | S | Inline and block HTML that is common in READMEs (`<br>`, `<details>`, `<img>`, comments) renders safely: no script execution. |
-| FR-MD-06 | C | Math (`$…$`, `$$…$$`). |
+| FR-MD-06 | C | **Inline TeX math, rendered with MathJax** (phase 2; detailed 2026-12-12). `$…$` (inline) and `$$…$$` (display) are rendered with MathJax in Rendered and Split modes, offline (MathJax bundled, no CDN). `\$` and `$` inside code spans and code blocks stay literal. Invalid TeX shows the source with an error marker, never a pop-up (NFR-11). In Source mode the math stays plain text. |
 | FR-MD-07 | C | GitHub alert blocks (`> [!NOTE]`, `> [!WARNING]`, …). |
 
 ### 3.3 Viewing and editing modes (FR-EDIT)
