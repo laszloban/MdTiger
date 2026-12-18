@@ -379,6 +379,13 @@ kbd:not(.rendered kbd) {
   color: var(--accent);
   font-size: 10px;
 }
+.tab-external {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--danger);
+}
 .tab-close {
   display: inline-flex;
   align-items: center;
@@ -795,6 +802,12 @@ textarea {
   font-size: calc(var(--font-size-content) * var(--zoom));
   line-height: 1.65;
   overflow-wrap: break-word;
+}
+/* A big document (RenderedView sets data-large): its own compositor layer, so scrolling moves a texture instead of painting
+   thousands of blocks again each frame (NFR-02, S10: median frame 25 ms -> 14 ms on a 2 MB document). `content-visibility: auto`
+   was tried and is worse (100 ms per frame), as in the spike. */
+.rendered-doc[data-large] {
+  will-change: transform;
 }
 .rendered-doc > :first-child {
   margin-top: 0;

@@ -1,9 +1,11 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { listen } from "@tauri-apps/api/event";
-import type { FileData, Host, HostEvent } from "./host";
+import type { FileData, FileEvent, Host, HostEvent } from "./host";
 
 export function createTauriHost(): Host {
+  const fileHandlers = new Set<(e: FileEvent) => void>();
+  let fileListening = false;
   return {
     name: "tauri",
     initialFiles: () => invoke<string[]>("initial_files"),
@@ -38,6 +40,17 @@ export function createTauriHost(): Host {
     draftRemove: (key) => invoke<void>("draft_clear", { key }),
     onEvent(handler) {
       void listen<HostEvent>("host-event", (e) => handler(e.payload));
+    },
+    watchFile: (path) => invoke<void>("watch_file", { path }),
+    unwatchFile: (path) => invoke<void>("unwatch_file", { path }),
+    watchRearm: () => invoke<void>("watch_rearm"),
+    onFileEvent(handler) {
+      fileHandlers.add(handler);
+      if (fileListening) return;
+      fileListening = true;
+      void listen<FileEvent>("file-event", (e) => {
+        for (const h of fileHandlers) h(e.payload);
+      });
     },
     settingsRead: (opts) => invoke<Record<string, unknown> | null>("settings_read", { reload: opts?.reload === true }),
     settingsMtime: () => invoke<number | null>("settings_mtime"),

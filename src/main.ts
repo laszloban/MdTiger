@@ -31,6 +31,8 @@ import { mountPanes, type Panes } from "./ui/panes";
 import { mountOutline } from "./outline/outline";
 import { foldAllSections, foldSectionAt, toggleSectionOfHeading, unfoldAllSections, unfoldSectionAt } from "./editor/folding";
 import { followLink } from "./render/links";
+import { ExternalChanges } from "./core/external";
+import { ResumeDetector } from "./core/resume";
 import { RichContent } from "./render/rich";
 import { mermaidLoaded, setMermaidThemeSource } from "./render/mermaid";
 import { Monitor, Moon, SlidersHorizontal, Sun, type IconNode } from "lucide";
@@ -108,7 +110,7 @@ async function main(): Promise<void> {
       },
       openUrl: (u) => opener.openUrl(u),
       openPath: (p) => opener.openPath(p),
-      exists: async (p) => (await host.stat(p)) !== null,
+      exists: async (p) => (await host.stat(p).catch(() => null)) !== null,
       hint: (t) => layout.setStatus(t),
       log: (m) => log.warn(m),
     });
@@ -219,8 +221,17 @@ async function main(): Promise<void> {
   commands.register({ id: "app.about", label: "About MdTiger", run: () => about.open() });
   commands.register({ id: "palette.open", label: "Command palette", shortcut: "Mod-Shift-p", altShortcuts: ["F1"], run: () => palette.toggle() });
   commands.register({ id: "settings.open", label: "Settings", shortcut: "Mod-,", run: () => settingsPanel.toggle() });
-  commands.register({ id: "settings.openFile", label: "Open settings file", run: async () => opener.openPath(await host.settingsPath()) });
-  commands.register({ id: "app.openLogFolder", label: "Open log folder", run: async () => opener.openPath(await host.logDir()) });
+  /** Opens a file or folder of the app's profile; a failure is logged and shown as a hint, never thrown (NFR-11). */
+  const openProfilePath = async (what: string, get: () => Promise<string>) => {
+    try {
+      await opener.openPath(await get());
+    } catch (e) {
+      log.warn(`cannot open ${what}: ${e}`);
+      layout.setStatus(`Cannot open the ${what}`);
+    }
+  };
+  commands.register({ id: "settings.openFile", label: "Open settings file", run: () => openProfilePath("settings file", () => host.settingsPath()) });
+  commands.register({ id: "app.openLogFolder", label: "Open log folder", run: () => openProfilePath("log folder", () => host.logDir()) });
   commands.register({
     id: "file.recent.clear",
     label: "Clear recent files",
@@ -269,7 +280,7 @@ async function main(): Promise<void> {
   commands.register({
     id: "style.openFolder",
     label: "Open styles folder",
-    run: async () => opener.openPath(await host.stylesDir()),
+    run: () => openProfilePath("styles folder", () => host.stylesDir()),
   });
   appearance.onMissing((name) => layout.setStatus(`Style ${name} not found, using GitHub`));
   theme.onApplied(() => {
@@ -401,6 +412,15 @@ async function main(): Promise<void> {
     if (ws.active) ws.setMode(ws.active, m);
   });
   panes = mountPanes(layout, ws, settings, modeSwitch);
+  // Files changed outside MdTiger (FR-FILE-04): the shell's watcher reports them, the rules are in core/external.ts.
+  const external = new ExternalChanges({
+    host,
+    ws,
+    hint: (t) => layout.setStatus(t, 4000),
+    topPos: () => panes!.topPos(),
+    scrollTo: (doc, pos) => panes!.jumpTo(doc, pos),
+  });
+  external.start();
   const outline = mountOutline(layout, ws, settings, panes);
   commands.register({ id: "outline.toggle", label: "Show or hide the outline", shortcut: "Mod-Shift-o", run: () => outline.toggle() });
   // Section folding (FR-NAV-09). No default shortcuts: CodeMirror's fold keys need Ctrl+Alt on a Hungarian layout.
@@ -564,27 +584,66 @@ async function main(): Promise<void> {
     handle.mermaidLoaded = mermaidLoaded;
     // Simulates a host event (a drop or a second instance) without the OS.
     handle.emitHostEvent = handleHostEvent;
+    handle.external = external;
+    // Pretends the machine slept for `ms`: the next tick of the resume detector sees the gap.
+    handle.simulateResume = (ms = 60000) => {
+      clockSkew += ms;
+      return resume.tick();
+    };
   }
   (window as unknown as { __mdtiger: unknown }).__mdtiger = handle;
 
   // ---- what to open: the tabs of this page's previous life (renderer
   // restart), else the command-line files; the last one is active.
   if (!(await ws.restoreSession())) {
-    const files = await host.initialFiles();
+    const files = await host.initialFiles().catch((e) => {
+      log.error(`cannot read the command-line files: ${e}`);
+      return [] as string[];
+    });
     if (files.length) await ws.openMany(files);
     // No files asked for: the tabs of the last session come back (FR-FILE-07), if the user wants that.
     else if (settings.get("session.reopen") && state.session) await ws.restorePersisted(state.session);
   }
 
-  // ---- settings.json edited on disk applies live (FR-APP-02): polled once a second, like the custom styles (S08-05)
+  // ---- settings.json edited on disk applies live (FR-APP-02): the shell's file watcher reports it (S10; it was polled before)
   let settingsMtime = await host.settingsMtime().catch(() => null);
-  setInterval(async () => {
+  const checkSettings = async (): Promise<void> => {
+    if (settings.savePending) {
+      setTimeout(() => void checkSettings(), 300); // a change of ours is about to be written: look afterwards
+      return;
+    }
     const m = await host.settingsMtime().catch(() => null);
-    if (m === null || m === settingsMtime || settings.savePending) return;
+    if (m === null || m === settingsMtime) return;
     settingsMtime = m;
     const stored = await host.settingsRead({ reload: true }).catch(() => null);
     if (stored) settings.reload(stored);
-  }, 1000);
+  };
+  const settingsPath = await host.settingsPath().catch(() => "");
+  if (settingsPath) {
+    host.onFileEvent((e) => {
+      if (e.path.toLowerCase() === settingsPath.toLowerCase()) void checkSettings();
+    });
+    await host.watchFile(settingsPath).catch((e) => log.warn(`watch: cannot watch settings.json: ${e}`));
+  }
+
+  // ---- resume from sleep and network changes (NFR-10): re-check the files, re-arm the watchers, retry failed images
+  const retryImages = () => {
+    for (const d of ws.docs) d.rich?.images.retryFailed();
+  };
+  const onResumed = async (gapMs: number) => {
+    log.info(`resume detected (timer gap ${Math.round(gapMs / 1000)} s): re-checking ${ws.docs.length} tab(s)`);
+    await external.recheckAll();
+    await appearance.recheck();
+    await checkSettings();
+    retryImages();
+  };
+  let clockSkew = 0;
+  const resume = new ResumeDetector(() => Date.now() + clockSkew, (gap) => void onResumed(gap));
+  resume.start();
+  window.addEventListener("online", () => {
+    log.info("network is back: retrying failed images");
+    retryImages();
+  });
   setTimeout(() => void defaultApp.check(), DEFAULT_APP_DELAY_MS);
 
   // "Ready" = first frame painted: two animation frames.

@@ -76,7 +76,7 @@ describe("settings win over styles (user overrides)", () => {
     const root = document.createElement("html");
     const store = { get: (k: string) => values[k], onChange: () => () => {} };
     document.getElementById("user-overrides")?.remove();
-    mountAppearance(store as never, { stylesList: async () => [], styleRead: async () => null }, root);
+    mountAppearance(store as never, { stylesList: async () => [], styleRead: async () => null, stylesDir: async () => "", watchFile: async () => {}, unwatchFile: async () => {}, onFileEvent: () => {} }, root);
     return document.getElementById("user-overrides")!.textContent!;
   };
   const base = { "font.body": "Segoe UI", "font.mono": "Cascadia Mono, Consolas", "font.size": 16, "content.width": 800, "content.widthMode": "fixed", zoom: 100, style: "github" };

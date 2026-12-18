@@ -23,7 +23,7 @@ export function mountViews(layout: Layout, ws: Workspace, host: Host): void {
 
     // Banner
     const b = active?.banner;
-    const sig = `${active?.id}|${b?.kind ?? ""}`;
+    const sig = `${active?.id}|${b?.kind ?? ""}|${b?.text ?? ""}`;
     if (sig !== bannerSig) {
       bannerSig = sig;
       layout.banner.replaceChildren();
@@ -33,8 +33,13 @@ export function mountViews(layout: Layout, ws: Workspace, host: Host): void {
         text.id = "banner-text";
         text.textContent = b.text;
         layout.banner.append(text);
-        if (b.kind === "stale") layout.banner.append(button("banner-use-draft", "Use draft", () => void ws.useDraft(active)));
-        layout.banner.append(button("banner-discard", "Discard", () => ws.discardDraft(active)));
+        if (b.actions) {
+          // Changed or deleted on disk: the banner carries its own buttons (src/core/external.ts).
+          for (const a of b.actions) layout.banner.append(button(a.id, a.label, a.run));
+        } else {
+          if (b.kind === "stale") layout.banner.append(button("banner-use-draft", "Use draft", () => void ws.useDraft(active)));
+          layout.banner.append(button("banner-discard", "Discard", () => ws.discardDraft(active)));
+        }
       }
     }
 

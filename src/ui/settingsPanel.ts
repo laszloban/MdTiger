@@ -9,6 +9,7 @@ import { rankFuzzy } from "../core/fuzzy";
 import type { Settings, SettingsStore, WidthModeSetting } from "../core/settings";
 import type { Host } from "../host/host";
 import type { Appearance } from "./appearance";
+import { log } from "../core/log";
 import { holdOverlay } from "./dialog";
 import { WIDTH_INFO } from "./widthSwitch";
 
@@ -358,7 +359,7 @@ export function mountSettingsPanel(deps: SettingsPanelDeps): SettingsPanel {
   function buildSystem(sec: HTMLElement): void {
     sec.append(row("Default Markdown app", checkbox("set-default-ask", "defaultApp.ask"), "Ask at startup if MdTiger is not the default app for .md files."));
     sec.append(row("", button("set-make-default", "Make MdTiger the default app…", () => deps.makeDefault())));
-    const run = (get: () => Promise<string>) => () => void get().then((p) => deps.openPath(p));
+    const run = (get: () => Promise<string>) => () => void get().then((p) => deps.openPath(p)).catch((e) => log.warn(`settings: cannot open: ${e}`));
     sec.append(row("Settings file", button("set-open-settings", "Open settings.json", run(() => deps.host.settingsPath())), "Changes you save in the file apply at once."));
     sec.append(row("Styles", button("set-open-styles", "Open the styles folder", run(() => deps.host.stylesDir()))));
     sec.append(row("Log files", button("set-open-logs", "Open the log folder", run(() => deps.host.logDir()))));

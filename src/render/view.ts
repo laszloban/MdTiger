@@ -14,6 +14,13 @@ import type { Tree } from "@lezer/common";
 import DOMPurify from "dompurify";
 import { assignHeadingIds, fullTree, renderFootnotes, renderTop, RenderContext, topLevelBlocks, type BlockOut, type TopBlock } from "./render";
 
+/** From this many top-level blocks on a document counts as big (`data-large`: own compositor layer; the blocks are put into the
+ *  page in slices, so the first screen appears long before the layout of the whole document is done). */
+export const LARGE_BLOCKS = 1500;
+/** A big document shows this many blocks at once; the rest follows in slices of `ATTACH_SLICE`. */
+export const ATTACH_LEAD = 250;
+export const ATTACH_SLICE = 400;
+
 /** Edits touching more than this share of the blocks are rendered from scratch. */
 export const FULL_RENDER_SHARE = 0.3;
 
@@ -86,6 +93,11 @@ export class RenderedView {
   private entries: Entry[] = [];
   /** `entries` that have elements, for position lookups. */
   private blocks: Entry[] = [];
+  /** How many of `blocks` are in the page (all, unless a big document is still being put in). */
+  private attachedBlocks = 0;
+  /** A big document: the blocks that are not in the page yet, in order, and the timer that adds the next slice. */
+  private tail: Entry[] = [];
+  private tailTimer: ReturnType<typeof setTimeout> | null = null;
   private footnotes: HTMLElement | null = null;
   private ctx: RenderContext | null = null;
   private renderedDoc: Text | null = null;
@@ -159,6 +171,7 @@ export class RenderedView {
   /** Brings the DOM up to date now. Returns false if the parse isn't finished (a retry is scheduled). */
   renderNow(): boolean {
     this.cancelTimer();
+    this.flushTail(); // a render works on the whole page
     const state = this.getState();
     if (!this.forceFull && this.renderedDoc === state.doc) {
       this.pending = null;
@@ -216,27 +229,93 @@ export class RenderedView {
     const ctx = new RenderContext(src, tree);
     ctx.collect();
     const entries: Entry[] = [];
-    const frag = document.createDocumentFragment();
-    for (const n of nodes) {
-      const e = this.entryFor(n.from, n.to, n.name, renderTop(ctx, n));
-      entries.push(e);
-      frag.append(...e.els);
-    }
+    for (const n of nodes) entries.push(this.entryFor(n.from, n.to, n.name, renderTop(ctx, n)));
     const notes = renderFootnotes(ctx);
     this.footnotes = notes ? (this.toElements(notes)[0] ?? null) : null;
-    if (this.footnotes) frag.append(this.footnotes);
+    const large = nodes.length >= LARGE_BLOCKS;
+    this.doc.toggleAttribute("data-large", large);
+    // A big document goes into the page in slices: laying out 27 000 blocks at once takes seconds, the first screen needs a few hundred.
+    let cut = entries.length;
+    if (large) {
+      let n = 0;
+      for (let i = 0; i < entries.length; i++) {
+        if (entries[i].els.length > 0 && ++n === ATTACH_LEAD) {
+          cut = i + 1;
+          break;
+        }
+      }
+    }
+    const head = entries.slice(0, cut);
+    const lead = head.filter((e) => e.els.length > 0).length;
+    const frag = document.createDocumentFragment();
+    for (const e of head) frag.append(...e.els);
+    this.tail = entries.slice(cut);
+    if (!this.tail.length && this.footnotes) frag.append(this.footnotes);
     this.doc.replaceChildren(frag);
     assignHeadingIds(this.doc);
     this.onElements?.(Array.from(this.doc.children) as HTMLElement[]);
     this.ctx = ctx;
     this.setEntries(entries);
+    if (this.tail.length) {
+      this.attachedBlocks = lead;
+      this.tailTimer = setTimeout(() => this.attachSlice(), 0);
+    }
     this.stats.full++;
     this.stats.blocks += nodes.length;
   }
 
+  /** Puts the next slice of a big document into the page. */
+  private attachSlice(): void {
+    this.tailTimer = null;
+    if (!this.tail.length) return;
+    const slice = this.tail.splice(0, ATTACH_SLICE);
+    const frag = document.createDocumentFragment();
+    const els: HTMLElement[] = [];
+    for (const e of slice) {
+      frag.append(...e.els);
+      els.push(...e.els);
+    }
+    this.attachedBlocks += slice.filter((e) => e.els.length > 0).length;
+    if (this.tail.length) this.doc.append(frag);
+    else {
+      if (this.footnotes) frag.append(this.footnotes);
+      this.doc.append(frag);
+    }
+    this.onElements?.(els);
+    if (this.tail.length) this.tailTimer = setTimeout(() => this.attachSlice(), 0);
+    else this.tailDone();
+  }
+
+  private tailDone(): void {
+    this.attachedBlocks = this.blocks.length;
+    assignHeadingIds(this.doc);
+    this.applyFolds(true);
+  }
+
+  /** Puts every block of a big document into the page now (anything that needs the whole page calls this first). */
+  private flushTail(): void {
+    if (this.tailTimer) clearTimeout(this.tailTimer);
+    this.tailTimer = null;
+    if (!this.tail.length) return;
+    const rest = this.tail;
+    this.tail = [];
+    const frag = document.createDocumentFragment();
+    const els: HTMLElement[] = [];
+    for (const e of rest) {
+      frag.append(...e.els);
+      els.push(...e.els);
+    }
+    if (this.footnotes) frag.append(this.footnotes);
+    this.doc.append(frag);
+    this.onElements?.(els);
+    this.tailDone();
+  }
+
+
   private setEntries(entries: Entry[]): void {
     this.entries = entries;
     this.blocks = entries.filter((e) => e.els.length > 0);
+    this.attachedBlocks = this.blocks.length;
   }
 
   /** Returns false (and changes nothing) when a full render is needed. */
@@ -326,6 +405,7 @@ export class RenderedView {
    *  up to the next heading of the same or a higher level get `.fold-hidden` (CSS only, nothing is re-rendered).
    *  Does nothing (and costs nothing) while there are no folds. `force` re-applies after a render. */
   applyFolds(force = false): void {
+    if (this.tail.length && !force) return; // the rest of a big document is not in the page yet: `tailDone` applies the folds
     const ranges: number[] = [];
     foldedRanges(this.getState()).between(0, this.getState().doc.length, (from) => void ranges.push(from));
     const sig = ranges.join(",");
@@ -386,10 +466,10 @@ export class RenderedView {
   /** Source offset of the block at the top of the pane (binary search: bottoms increase in document order). */
   topSourcePos(): number {
     const b = this.blocks;
-    if (!b.length) return 0;
+    if (!this.attachedBlocks) return 0;
     const top = this.el.getBoundingClientRect().top + 4;
     let lo = 0;
-    let hi = b.length - 1;
+    let hi = this.attachedBlocks - 1; // only the blocks that are in the page have a position
     let found = -1;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
@@ -399,11 +479,21 @@ export class RenderedView {
         hi = mid - 1;
       } else lo = mid + 1;
     }
-    return found >= 0 ? b[found].from : b[b.length - 1].from;
+    return found >= 0 ? b[found].from : b[this.attachedBlocks - 1].from;
   }
 
   /** The deepest rendered element whose source range contains `pos` (or the next block when `pos` is in a gap). */
   elementAt(pos: number): HTMLElement | null {
+    const el = this.elementAtNow(pos);
+    // A target in the part of a big document that is not in the page yet: put the rest in, then look again.
+    if (el && !el.isConnected && this.tail.length) {
+      this.flushTail();
+      return this.elementAtNow(pos);
+    }
+    return el;
+  }
+
+  private elementAtNow(pos: number): HTMLElement | null {
     const b = this.blocks;
     if (!b.length) return null;
     let lo = 0;
@@ -429,6 +519,7 @@ export class RenderedView {
 
   /** The rendered element with this id (a heading, or a footnote), if any. */
   elementById(id: string): HTMLElement | null {
+    this.flushTail(); // heading ids are numbered over the whole document
     return this.doc.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
   }
 

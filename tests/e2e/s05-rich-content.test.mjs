@@ -2,11 +2,10 @@
 // against the real release exe.
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
-import { fixture, getRunDir, launchApp, sleep } from "./lib/app.mjs";
+import { fixture, getRunDir, launchApp, setClipboard, sleep } from "./lib/app.mjs";
 
 const apps = [];
 // One app at a time (single instance): starting a test's app ends the previous one.
@@ -61,9 +60,7 @@ const charEdge = (app, sel, index, side) =>
 const center = (app, sel) =>
   app.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
 
-function resetClipboard() {
-  execFileSync("powershell.exe", ["-NoProfile", "-STA", "-Command", "Set-Clipboard -Value 'mdtiger-reset'"]);
-}
+const resetClipboard = () => setClipboard("mdtiger-reset");
 const isPlainOnly = (formats) => !formats.some((f) => /HTML|Rich ?Text|RTF/i.test(f));
 
 /** Real Ctrl+C with the editing command, as a user would. */

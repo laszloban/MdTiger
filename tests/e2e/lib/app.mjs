@@ -187,12 +187,53 @@ export function parseKeyCombo(combo) {
 
 // ------------------------------------------------------------------ clipboard
 
+// Another process may hold the clipboard open for a moment (a remote-desktop
+// or VNC server reads it after every change, a clipboard manager, ...); then
+// Windows refuses access and a single try fails. Every clipboard access runs
+// through this retry loop: 20 tries, 100 ms apart. If all fail, the error names
+// the process that held the clipboard, so a hold by MdTiger itself can't hide.
+const CLIP_RETRY_PS = `
+Add-Type -AssemblyName System.Windows.Forms
+function Invoke-ClipRetry([scriptblock]$op) {
+  $holders = @()
+  for ($i = 0; $i -lt 20; $i++) {
+    try { return (& $op) }
+    catch {
+      if (-not ('MdtClip' -as [type])) {
+        Add-Type 'using System; using System.Runtime.InteropServices; public static class MdtClip { [DllImport("user32.dll")] public static extern IntPtr GetOpenClipboardWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid); }'
+      }
+      $h = [MdtClip]::GetOpenClipboardWindow()
+      if ($h -ne [IntPtr]::Zero) {
+        $procId = 0; [void][MdtClip]::GetWindowThreadProcessId($h, [ref]$procId)
+        $p = Get-Process -Id $procId -ErrorAction SilentlyContinue
+        $holders += "$($p.ProcessName) (pid $procId)"
+      }
+      Start-Sleep -Milliseconds 100
+    }
+  }
+  $who = ($holders | Select-Object -Unique) -join ', '
+  if (-not $who) { $who = 'unknown' }
+  [Console]::Error.WriteLine("clipboard still busy after 20 tries; held by: $who")
+  exit 3
+}
+`;
+
+function runClipboardPs(body, env = {}) {
+  return execFileSync("powershell.exe", ["-NoProfile", "-STA", "-Command", CLIP_RETRY_PS + body], {
+    encoding: "utf8",
+    env: { ...process.env, ...env },
+  });
+}
+
+/** Puts plain text on the clipboard (retried while another process holds it). */
+export function setClipboard(text) {
+  runClipboardPs("Invoke-ClipRetry { [Windows.Forms.Clipboard]::SetText($env:MDTIGER_CLIP_TEXT) }", { MDTIGER_CLIP_TEXT: text });
+}
+
 /** Clipboard formats and plain text, read through Windows PowerShell. */
 export function clipboard() {
-  const out = execFileSync(
-    "powershell.exe",
-    ["-NoProfile", "-STA", "-Command", "Add-Type -A System.Windows.Forms; [Windows.Forms.Clipboard]::GetDataObject().GetFormats() -join ','; '@@MDTIGER-SEP@@'; [Windows.Forms.Clipboard]::GetText()"],
-    { encoding: "utf8" },
+  const out = runClipboardPs(
+    "Invoke-ClipRetry { $f = [Windows.Forms.Clipboard]::GetDataObject().GetFormats() -join ','; $t = [Windows.Forms.Clipboard]::GetText(); $f + \"`n\" + '@@MDTIGER-SEP@@' + \"`n\" + $t }",
   );
   // The separator must not occur in copied text.
   const [formats, text = ""] = out.split("@@MDTIGER-SEP@@");
@@ -367,6 +408,7 @@ export async function launchApp({ files = [], env = {}, profile, settings, waitF
     },
 
     clipboard,
+    setClipboard,
 
     /** The profile's log file as text ("" if there is none yet). */
     log() {

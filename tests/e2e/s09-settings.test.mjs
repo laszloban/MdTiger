@@ -7,10 +7,9 @@
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
-import { fixture, launchApp, newProfileDir, sleep } from "./lib/app.mjs";
+import { fixture, launchApp, newProfileDir, setClipboard, sleep } from "./lib/app.mjs";
 
 const apps = [];
 // One app at a time (single instance): starting a test's app ends the previous one.
@@ -59,7 +58,6 @@ const copyAs = (fixtureName, as) => {
   copyFileSync(src, dst);
   return dst;
 };
-const setClipboard = (t) => execFileSync("powershell.exe", ["-NoProfile", "-Command", `Set-Clipboard -Value '${t.replace(/'/g, "''")}'`]);
 /** Dispatches a synthetic contextmenu event and says whether the page cancelled it (so no built-in menu would show). */
 const contextmenuPrevented = (app, selector) =>
   E(

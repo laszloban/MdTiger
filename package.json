@@ -12,8 +12,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "node --test --test-concurrency=1 tests/e2e/",
+    "perf": "node tests/perf/perf.mjs",
     "check": "npm run check:ci && npm run e2e",
-    "check:ci": "npm run typecheck && npm test && tauri build --no-bundle && cargo test --manifest-path src-tauri/Cargo.toml"
+    "check:ci": "npm run typecheck && npm test && tauri build --no-bundle && node tools/check-bundle.mjs && cargo test --manifest-path src-tauri/Cargo.toml"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

@@ -64,6 +64,10 @@ export function createBrowserHost(): Host {
     async settingsWrite(settings) {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings, null, 2));
     },
+    async watchFile() {},
+    async unwatchFile() {},
+    async watchRearm() {},
+    onFileEvent() {},
     async settingsMtime() {
       return null;
     },

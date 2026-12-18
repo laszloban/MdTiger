@@ -4,7 +4,7 @@
 
 import { EditorView } from "@codemirror/view";
 import { createEditorState, createEditorView, type EditorOptions } from "../editor/createEditor";
-import type { Host } from "../host/host";
+import type { FileData, Host } from "../host/host";
 import { foldsChanged } from "../editor/folding";
 import { ctrlClickLinks } from "../editor/linkClick";
 import { RenderedView } from "../render/view";
@@ -106,6 +106,11 @@ export class Workspace {
 
   private emit(): void {
     for (const cb of this.listeners) cb();
+  }
+
+  /** Tells the views that something about a tab changed that they show (a banner, the unsaved marker). */
+  touch(): void {
+    this.emit();
   }
 
   snapshot(): DocSnapshot[] {
@@ -218,12 +223,54 @@ export class Workspace {
     this.emit();
   }
 
-  /** Sets a tab's view mode (the views follow through `onChange`). */
+  // ------------------------------------------------------------------ external changes (S10)
+
+  /** The file on disk now has this text (read by `external.ts`): the tab shows it. One undoable transaction that replaces only
+   *  the part that differs, so the cursor and the undo history stay; the tab is clean afterwards. If the line separator of the
+   *  file changed the editor state is rebuilt (the separator is part of the state), which drops the undo history. */
+  applyDisk(doc: Doc, data: FileData): void {
+    const sep = detectLineSeparator(data.text);
+    const v = doc.view;
+    if (sep !== doc.lineSeparator) {
+      doc.lineSeparator = sep;
+      v.setState(createEditorState(data.text, sep, this.extensionsFor(doc), this.d.editorOptions?.()));
+      doc.rendered.invalidate();
+    } else {
+      const next = v.state.toText(data.text);
+      const prev = v.state.doc;
+      if (!prev.eq(next)) {
+        const a = prev.toString();
+        const b = next.toString();
+        const max = Math.min(a.length, b.length);
+        let pre = 0;
+        while (pre < max && a.charCodeAt(pre) === b.charCodeAt(pre)) pre++;
+        let suf = 0;
+        while (suf < max - pre && a.charCodeAt(a.length - 1 - suf) === b.charCodeAt(b.length - 1 - suf)) suf++;
+        v.dispatch({ changes: { from: pre, to: a.length - suf, insert: b.slice(pre, b.length - suf) }, userEvent: "input.reload" });
+      }
+    }
+    this.adoptDisk(doc, data);
+  }
+
+  /** The tab's text is the file's text (it was reloaded, or an outside change turned out to be identical): the tab is clean. */
+  adoptDisk(doc: Doc, data: FileData): void {
+    doc.savedDoc = doc.view.state.doc;
+    doc.mtime = data.mtime;
+    doc.bom = data.bom;
+    doc.lossy = data.lossy;
+    doc.missing = false;
+    doc.tasks.clear();
+    if (doc.banner?.kind === "changed" || doc.banner?.kind === "deleted") doc.banner = null;
+    this.dropDraft(doc);
+    this.emit();
+  }
+
   /** Stores the session now (the outline's fold state changed). */
   saveSession(): void {
     this.writeSessionNow();
   }
 
+  /** Sets a tab's view mode (the views follow through `onChange`). */
   setMode(doc: Doc, mode: Mode): void {
     if (doc.mode === mode) return;
     doc.mode = mode;
@@ -410,7 +457,13 @@ export class Workspace {
       paths = o.nextPickPath;
       o.nextPickPath = null;
     } else {
-      paths = await this.d.host.pickFiles();
+      try {
+        paths = await this.d.host.pickFiles();
+      } catch (e) {
+        log.error(`open dialog failed: ${e}`);
+        this.d.hint("Cannot show the Open dialog");
+        return;
+      }
     }
     await this.openMany(paths);
   }
@@ -458,7 +511,13 @@ export class Workspace {
       chosen = o.nextSavePath;
       o.nextSavePath = null;
     } else {
-      chosen = await this.d.host.pickSavePath(doc.path ? fileName(doc.path) : `${doc.title}.md`);
+      try {
+        chosen = await this.d.host.pickSavePath(doc.path ? fileName(doc.path) : `${doc.title}.md`);
+      } catch (e) {
+        log.error(`save dialog failed: ${e}`);
+        this.d.hint("Cannot show the Save dialog");
+        return false;
+      }
     }
     if (!chosen) return false;
     return this.write(doc, withDefaultExtension(chosen));
@@ -482,9 +541,10 @@ export class Workspace {
     doc.savedDoc = snapshot;
     doc.tasks.clear();
     doc.mtime = mtime;
+    doc.missing = false;
     this.dropDraft(doc, oldKey);
     this.dropDraft(doc);
-    if (doc.banner) doc.banner = null;
+    if (doc.banner) doc.banner = null; // a save also answers "changed on disk" / "deleted on disk": it overwrites or recreates the file
     if (doc.lossy) {
       doc.lossy = false;
       log.warn(`saved with invalid UTF-8 bytes replaced by U+FFFD: ${path}`);

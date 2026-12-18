@@ -23,9 +23,19 @@ export interface DocFold {
   outline: Set<string>;
 }
 
+/** A button on a banner (the changed-on-disk and deleted-on-disk banners carry their own). */
+export interface BannerAction {
+  id: string;
+  label: string;
+  run(): void;
+}
+
 export interface BannerState {
-  kind: "restored" | "stale";
+  kind: "restored" | "stale" | "changed" | "deleted";
   text: string;
+  actions?: BannerAction[];
+  /** `changed`: the file's modification time when the change was noticed. */
+  diskMtime?: number;
 }
 
 export interface DocInit {
@@ -80,8 +90,16 @@ export class Doc {
     this.untitledNo = init.untitledNo;
   }
 
-  get isDirty(): boolean {
+  /** The file was deleted or moved away while the tab is open: the text stays, the tab counts as unsaved until it is saved again (S10). */
+  missing = false;
+
+  /** The text differs from what was last read or saved. */
+  get edited(): boolean {
     return !this.view.state.doc.eq(this.savedDoc);
+  }
+
+  get isDirty(): boolean {
+    return this.missing || this.edited;
   }
 
   /** The text as it goes to disk: lines joined with the file's own separator. */

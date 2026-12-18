@@ -17,7 +17,6 @@ export const BUILTIN_STYLES = [
 ] as const;
 
 export const CUSTOM_PREFIX = "custom:";
-const POLL_MS = 1000;
 const STYLE_ELEMENT_ID = "custom-style";
 const OVERRIDES_ELEMENT_ID = "user-overrides";
 /** The built-in styles scale the text a little (document 1.0625, compact 0.9): the size override keeps that. */
@@ -61,11 +60,13 @@ export interface Appearance {
   onMissing(cb: (name: string) => void): void;
   /** Applies the `style` setting again (after the settings changed or at start). */
   apply(): Promise<void>;
+  /** Looks at the active custom style's file now (resume from sleep: a watcher event may have been missed). */
+  recheck(): Promise<void>;
 }
 
 export function mountAppearance(
   settings: Pick<SettingsStore, "get" | "onChange">,
-  host: Pick<Host, "stylesList" | "styleRead">,
+  host: Pick<Host, "stylesList" | "styleRead" | "stylesDir" | "watchFile" | "unwatchFile" | "onFileEvent">,
   root: HTMLElement = document.documentElement,
 ): Appearance {
   const fonts = () => {
@@ -119,7 +120,8 @@ export function mountAppearance(
   let applied = "github";
   let customName: string | null = null;
   let customMtime = 0;
-  let timer: ReturnType<typeof setInterval> | null = null;
+  /** The custom style file that is watched (S10: the shell's file watcher replaced the once-a-second poll). */
+  let watchedPath: string | null = null;
   let token = 0;
   const missing: ((name: string) => void)[] = [];
 
@@ -133,17 +135,31 @@ export function mountAppearance(
     document.head.append(el);
     return el;
   };
-  const stopPolling = () => {
-    if (timer !== null) clearInterval(timer);
-    timer = null;
+  const stopWatching = () => {
+    if (watchedPath !== null) void host.unwatchFile(watchedPath).catch(() => {});
+    watchedPath = null;
   };
+  const startWatching = async (name: string) => {
+    stopWatching();
+    try {
+      const path = `${(await host.stylesDir()).replace(/[\\/]+$/, "")}\\${name}.css`;
+      if (customName !== name) return;
+      await host.watchFile(path);
+      watchedPath = path;
+    } catch (e) {
+      log.warn(`styles: cannot watch ${name}.css: ${e}`);
+    }
+  };
+  host.onFileEvent((e) => {
+    if (watchedPath !== null && e.path.toLowerCase() === watchedPath.toLowerCase()) void poll();
+  });
   const useBuiltin = (id: string) => {
     applied = id;
     root.dataset.style = id;
     delete root.dataset.custom;
     document.getElementById(STYLE_ELEMENT_ID)?.remove();
     customName = null;
-    stopPolling();
+    stopWatching();
     overrides();
   };
   const useCustom = (name: string, css: string, mtime: number) => {
@@ -157,7 +173,7 @@ export function mountAppearance(
     overrides();
   };
 
-  // While a custom style is active its file is watched (polled once a second: no extra dependency).
+  // While a custom style is active its file is watched; a change or a deletion comes through `host.onFileEvent`.
   const poll = async () => {
     const name = customName;
     if (!name) return;
@@ -198,8 +214,7 @@ export function mountAppearance(
       return;
     }
     useCustom(name, r.css, r.mtime);
-    stopPolling();
-    timer = setInterval(() => void poll(), POLL_MS);
+    void startWatching(name);
   };
   settings.onChange("style", () => void apply());
 
@@ -216,5 +231,6 @@ export function mountAppearance(
     current: () => applied,
     onMissing: (cb) => void missing.push(cb),
     apply,
+    recheck: poll,
   };
 }

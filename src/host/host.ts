@@ -22,6 +22,9 @@ export type HostEvent =
   /** A file was dropped on the window (one event per file). */
   | { type: "drop"; path: string };
 
+/** A watched file changed or went away (S10). `mtime` is the file's modification time now (`changed` only). */
+export type FileEvent = { type: "changed"; path: string; mtime: number } | { type: "removed"; path: string };
+
 export type LogLevel = "info" | "warn" | "error";
 
 export interface Host {
@@ -56,6 +59,14 @@ export interface Host {
   settingsWrite(settings: Record<string, unknown>): Promise<void>;
   /** Modification time (ms) of settings.json, or null if there is no file. Polled to notice edits on disk. */
   settingsMtime(): Promise<number | null>;
+  /** Watches a file (its folder, so a save by temp file + rename is seen) and reports it through `onFileEvent`. Rejects if
+   *  the folder cannot be watched. Idempotent. */
+  watchFile(path: string): Promise<void>;
+  unwatchFile(path: string): Promise<void>;
+  /** Re-creates the watchers (after resume). */
+  watchRearm(): Promise<void>;
+  /** Registers a handler for file events (one event per path, 200 ms after the last change). */
+  onFileEvent(handler: (e: FileEvent) => void): void;
   /** The path of settings.json (the file is created if it is missing). */
   settingsPath(): Promise<string>;
   /** What the app remembers between runs (recent files, last session, last mode); null if there is nothing yet. */

@@ -11,7 +11,7 @@ export function mountTabs(strip: HTMLElement, ws: Workspace): void {
   let signature = "";
 
   const sig = () =>
-    ws.docs.map((d) => `${d.id}|${d.title}|${d.path ?? ""}|${d.isDirty ? 1 : 0}|${d.id === ws.activeId ? 1 : 0}`).join("\n");
+    ws.docs.map((d) => `${d.id}|${d.title}|${d.path ?? ""}|${d.isDirty ? 1 : 0}|${d.banner?.kind === "changed" || d.banner?.kind === "deleted" ? 1 : 0}|${d.id === ws.activeId ? 1 : 0}`).join("\n");
 
   const render = () => {
     const s = sig();
@@ -48,7 +48,16 @@ export function mountTabs(strip: HTMLElement, ws: Workspace): void {
       void ws.close([doc]);
     });
     close.addEventListener("pointerdown", (e) => e.stopPropagation());
-    tab.append(title, dirty, close);
+    // A tab that has a changed-on-disk or deleted-on-disk banner waiting shows a small dot (a CSS shape, not a glyph).
+    const external = doc.banner?.kind === "changed" || doc.banner?.kind === "deleted";
+    if (external) {
+      const mark = document.createElement("span");
+      mark.className = "tab-external";
+      mark.title = doc.banner!.kind === "deleted" ? "Deleted on disk" : "Changed on disk";
+      mark.setAttribute("aria-label", mark.title);
+      tab.dataset.external = doc.banner!.kind;
+      tab.append(title, mark, dirty, close);
+    } else tab.append(title, dirty, close);
     return tab;
   };
 

@@ -13,6 +13,7 @@ mod state;
 mod styles;
 mod system;
 mod theme;
+mod watcher;
 mod window;
 
 use std::path::Path;
@@ -249,8 +250,12 @@ fn main() {
             styles::styles_dir,
             styles::styles_list,
             styles::style_read,
+            watcher::watch_file,
+            watcher::unwatch_file,
+            watcher::watch_rearm,
             window::test_set_window,
             window::test_get_window,
+            watcher::test_pause_watcher,
             test_panic
         ])
     } else {
@@ -284,7 +289,10 @@ fn main() {
             theme::set_window_theme,
             styles::styles_dir,
             styles::styles_list,
-            styles::style_read
+            styles::style_read,
+            watcher::watch_file,
+            watcher::unwatch_file,
+            watcher::watch_rearm
         ])
     };
 

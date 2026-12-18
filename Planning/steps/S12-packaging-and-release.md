@@ -24,6 +24,12 @@ workflow so that a SignPath signing step can be added later without other
 changes, and mention the SmartScreen *More info → Run anyway* step in the
 README's install section.
 
+**Carried over:** S10-05 (decided 2026-12-17): a `host-event` (second launch,
+file drop) that the shell emits while the page is reloading after a renderer
+failure is lost. The shell queues such events until the page reports ready
+(a few lines in `src-tauri/src/main.rs`); S01 e2e test 7 is the one that
+flaked on it.
+
 ## 3. Design and tasks
 
 ### 3.1 Installer (`src-tauri/tauri.conf.json` bundle section)
