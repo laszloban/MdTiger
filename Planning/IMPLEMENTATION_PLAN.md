@@ -27,7 +27,7 @@ checked it; then it is committed and pushed.
 | [S08](steps/S08-themes-and-styles.md) | Themes (light, dark, follow system) and styles | Verified | 8770e5c | 9 (S08-01 to S08-09), all decided |
 | [S09](steps/S09-settings-palette-integration.md) | Settings, command palette, window and default app | Verified | 7e99979 | 8 (S09-01 to S09-08), all decided |
 | [S10](steps/S10-resilience-and-performance.md) | External changes, resilience, performance | Verified | 804737f | 8 (S10-01 to S10-08), all decided |
-| [S11](steps/S11-rendered-find-history-print.md) | Find in Rendered view, link history, print | Verified | | 10 (S11-01 to S11-10), S11-10 open, rest decided |
+| [S11](steps/S11-rendered-find-history-print.md) | Find in Rendered view, link history, print | Verified | ea04267 | 10 (S11-01 to S11-10), S11-10 open, rest decided |
 | [S12](steps/S12-packaging-and-release.md) | Packaging and release | Not started | | |
 
 Status values: *Not started* → *In progress* → *Done, awaiting verification*
