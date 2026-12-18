@@ -95,6 +95,9 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
   row1.className = "find-row";
   row1.append(toggleReplace, search, caseBtn, wordBtn, regexBtn, count, prevBtn, nextBtn, closeBtn);
 
+  const sourceCount = document.createElement("span");
+  sourceCount.id = "find-source-count";
+  sourceCount.className = "find-source-count";
   const replace = textInput("replace-input", "Replace");
   const replaceOne = textButton("replace-one", "Replace");
   const replaceAllBtn = textButton("replace-all", "Replace all");
@@ -104,7 +107,7 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
   row2.hidden = true;
   const spacer = document.createElement("span");
   spacer.className = "find-spacer";
-  row2.append(spacer, replace, replaceOne, replaceAllBtn);
+  row2.append(spacer, replace, replaceOne, replaceAllBtn, sourceCount);
 
   bar.append(row1, row2);
   dock.append(bar);
@@ -124,6 +127,13 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
     const c = backend.count();
     count.textContent = formatCount(c, c.total > 0 ? backend.currentIndex() : 0, search.value !== "");
     search.classList.toggle("invalid", c.invalid);
+    // Rendered view: the replace works on the source text, whose match count can differ (markup inside a match, escapes).
+    let note = "";
+    if (!row2.hidden && search.value !== "" && !c.invalid) {
+      const s = backend.sourceCount?.();
+      if (s && !s.invalid && (s.total !== c.total || s.capped !== c.capped)) note = `${s.total}${s.capped ? "+" : ""} in source`;
+    }
+    sourceCount.textContent = note;
   };
   /** Counting a big document is not free: at most once per COUNT_DELAY_MS. */
   const schedule = () => {
@@ -143,6 +153,7 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
 
   const setReplaceVisible = (visible: boolean) => {
     row2.hidden = !visible;
+    if (visible && !bar.hidden) refresh();
     if (visible) shortcutTitle(toggleReplace, "Hide replace");
     else shortcutTitle(toggleReplace, "Show replace", "find.replace");
     toggleReplace.replaceChildren(createElement(visible ? ChevronDown : ChevronRight, { width: 16, height: 16 }));

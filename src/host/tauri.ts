@@ -14,6 +14,8 @@ export function createTauriHost(): Host {
     stat: (path) => invoke<{ mtime: number } | null>("stat_file", { path }),
     pickFiles: () => invoke<string[]>("pick_files"),
     pickSavePath: (defaultName) => invoke<string | null>("pick_save_path", { defaultName }),
+    pickPdfPath: (defaultName, dir) => invoke<string | null>("pick_pdf_path", { defaultName, dir }),
+    exportPdf: (path, options) => invoke<void>("export_pdf", { path, options }),
     setTitle(title) {
       void invoke("set_title", { title }).catch(() => {});
     },

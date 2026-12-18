@@ -516,6 +516,20 @@ textarea {
   box-shadow: var(--shadow);
 }
 
+#toast .toast-action {
+  margin-left: 10px;
+  padding: 1px 8px;
+  font: inherit;
+  color: var(--accent-text);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+#toast .toast-action:hover {
+  background: var(--bg-hover);
+}
+
 /* ---------------------------------------------------------------- S03 */
 :root {
   --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
@@ -644,6 +658,12 @@ textarea {
 #find-input,
 #replace-input {
   width: 280px;
+}
+/* Find in the rendered view (S11): the ::highlight() rules are added by findRendered.ts while a search has matches (a static rule slows scrolling). */
+.find-source-count {
+  padding: 0 6px;
+  color: var(--fg-muted);
+  white-space: nowrap;
 }
 #find-count {
   min-width: 90px;

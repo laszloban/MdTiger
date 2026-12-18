@@ -19,8 +19,8 @@ export interface Layout {
   status: HTMLElement;
   /** Shows a short non-blocking message in the status bar (clears itself). */
   setStatus(text: string, ms?: number): void;
-  /** Shows a non-blocking notification that goes away by itself. */
-  notify(text: string): void;
+  /** Shows a non-blocking notification that goes away by itself, with optional action buttons. */
+  notify(text: string, actions?: { label: string; run(): void }[]): void;
   /** Shows or hides the empty state (shown while no document is open). */
   showEmptyState(visible: boolean): void;
 }
@@ -112,8 +112,18 @@ export function buildLayout(host: HTMLElement, settings: Pick<SettingsStore, "ge
         if (status.textContent === text) status.textContent = "";
       }, ms);
     },
-    notify(text) {
+    notify(text, actions = []) {
       toast.textContent = text;
+      for (const a of actions) {
+        const b = el("button", undefined, "toast-action");
+        b.type = "button";
+        b.textContent = a.label;
+        b.addEventListener("click", () => {
+          toast.hidden = true;
+          a.run();
+        });
+        toast.append(b);
+      }
       toast.hidden = false;
       if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(() => (toast.hidden = true), TOAST_MS);

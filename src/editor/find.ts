@@ -46,6 +46,8 @@ export interface FindBackend {
   clear(): void;
   /** Called after the document, the selection or the query changed. */
   onChange(cb: () => void): () => void;
+  /** Rendered view only: how many matches the source text has (it can differ from `count`); null when `count` is that. */
+  sourceCount?(): FindCount | null;
 }
 
 // ---------------------------------------------------------------- editor state
@@ -268,6 +270,23 @@ export class SourceFindBackend implements FindBackend {
       if (i >= MAX_COUNT) return false;
     });
     return found;
+  }
+
+  /** The matches that lie completely inside `from`..`to` (the rendered find maps a rendered match to its block's source). */
+  matchesBetween(from: number, to: number): [number, number][] {
+    const t = this.target;
+    if (!t || !this.ready(t)) return [];
+    const out: [number, number][] = [];
+    const cur = getSearchQuery(t.state).getCursor(t.state, from, Math.min(to, t.state.doc.length));
+    for (let r = cur.next(); !r.done; r = cur.next()) if (r.value.from !== r.value.to) out.push([r.value.from, r.value.to]);
+    return out;
+  }
+
+  /** Selects a range of the source (and scrolls to it). */
+  selectRange(from: number, to: number): void {
+    const t = this.target;
+    if (!t) return;
+    t.dispatch(t.state.update({ selection: EditorSelection.single(from, to), effects: EditorView.scrollIntoView(from, { y: "nearest", yMargin: 40 }), userEvent: "select.search" }));
   }
 
   clear(): void {

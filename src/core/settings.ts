@@ -51,6 +51,10 @@ export interface Settings {
   "defaultApp.ask": boolean;
   /** Shortcut overrides by command id: a string replaces the defaults, null unbinds (FR-APP-03). */
   keys: Record<string, string | null>;
+  /** PDF export (S11): paper size, margins in mm (all four), orientation. */
+  "pdf.pageSize": "A4" | "Letter";
+  "pdf.margins": number;
+  "pdf.orientation": "portrait" | "landscape";
   /** Experimental live preview in the source editor (needs a reload; no UI). */
   "experimental.livePreview": boolean;
 }
@@ -74,6 +78,9 @@ export const DEFAULTS: Readonly<Settings> = {
   "recent.max": 10,
   "defaultApp.ask": true,
   keys: {},
+  "pdf.pageSize": "A4",
+  "pdf.margins": 15,
+  "pdf.orientation": "portrait",
   "experimental.livePreview": false,
 };
 
@@ -95,6 +102,9 @@ function valid(key: keyof Settings, value: unknown): boolean {
   if (key === "zoom") return inRange(value, ZOOM_MIN, ZOOM_MAX);
   if (key === "font.size") return inRange(value, 8, 40);
   if (key === "content.width") return inRange(value, 320, 4000);
+  if (key === "pdf.pageSize") return value === "A4" || value === "Letter";
+  if (key === "pdf.orientation") return value === "portrait" || value === "landscape";
+  if (key === "pdf.margins") return inRange(value, 0, 50);
   if (key === "style") return typeof value === "string" && value.length > 0;
   if (key === "split.ratio") return typeof value === "number" && value >= 0.15 && value <= 0.85;
   if (key === "outline.width") return typeof value === "number" && Number.isFinite(value) && value > 0;

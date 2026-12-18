@@ -17,6 +17,8 @@ export class AppStateStore {
   /** The tabs of the last session: files only (untitled documents live in the drafts). */
   session: Session | null = null;
   lastMode: Mode | null = null;
+  /** The folder the last PDF was exported to (S11). */
+  pdfDir: string | null = null;
   /** The commands run from the palette most recently, newest first. */
   recentCommands: string[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -37,6 +39,7 @@ export class AppStateStore {
     }
     this.recent = cleanRecent(raw?.recent, maxRecent);
     this.lastMode = typeof raw?.lastMode === "string" && MODES.includes(raw.lastMode) ? (raw.lastMode as Mode) : null;
+    this.pdfDir = typeof raw?.pdfDir === "string" && raw.pdfDir ? raw.pdfDir : null;
     this.session = parseSession(raw?.session);
     this.recentCommands = Array.isArray(raw?.recentCommands) ? raw.recentCommands.filter((x): x is string => typeof x === "string").slice(0, 8) : [];
   }
@@ -50,6 +53,12 @@ export class AppStateStore {
   setSession(session: Session | null): void {
     if (JSON.stringify(session) === JSON.stringify(this.session)) return;
     this.session = session;
+    this.schedule();
+  }
+
+  setPdfDir(dir: string): void {
+    if (this.pdfDir === dir) return;
+    this.pdfDir = dir;
     this.schedule();
   }
 
@@ -75,7 +84,7 @@ export class AppStateStore {
       clearTimeout(this.timer);
       this.timer = null;
     }
-    const snapshot = { recent: this.recent, session: this.session, lastMode: this.lastMode, recentCommands: this.recentCommands };
+    const snapshot = { recent: this.recent, session: this.session, lastMode: this.lastMode, recentCommands: this.recentCommands, pdfDir: this.pdfDir };
     this.writing = this.writing.then(() => this.host.stateWrite(snapshot)).catch((e) => log.error(`state: save failed: ${e}`));
     return this.writing;
   }

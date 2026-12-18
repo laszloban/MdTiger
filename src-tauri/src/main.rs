@@ -6,6 +6,7 @@
 mod drafts;
 mod files;
 mod logging;
+mod pdf;
 mod profile;
 mod recovery;
 mod settings;
@@ -229,6 +230,8 @@ fn main() {
             drafts::draft_clear,
             files::pick_files,
             files::pick_save_path,
+            pdf::pick_pdf_path,
+            pdf::export_pdf,
             set_title,
             is_test_mode,
             close_ack,
@@ -269,6 +272,8 @@ fn main() {
             drafts::draft_clear,
             files::pick_files,
             files::pick_save_path,
+            pdf::pick_pdf_path,
+            pdf::export_pdf,
             set_title,
             is_test_mode,
             close_ack,

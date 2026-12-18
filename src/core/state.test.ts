@@ -17,6 +17,7 @@ describe("app state", () => {
     expect(s.recent).toEqual(["C:\\a.md", "C:\\b.md"]);
     expect(s.lastMode).toBe("split");
     expect(s.recentCommands).toEqual(["format.bold"]);
+    expect(s.pdfDir).toBeNull();
     expect(s.session).toEqual({
       tabs: [
         { path: "C:\\a.md", id: "t1", mode: "source", fold: undefined },
@@ -46,7 +47,7 @@ describe("app state", () => {
     expect(write).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(60);
     expect(write).toHaveBeenCalledTimes(1);
-    expect(write).toHaveBeenCalledWith({ recent: ["b", "a"], session: null, lastMode: "source", recentCommands: [] });
+    expect(write).toHaveBeenCalledWith({ recent: ["b", "a"], session: null, lastMode: "source", recentCommands: [], pdfDir: null });
     vi.useRealTimers();
   });
 

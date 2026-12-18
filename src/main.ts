@@ -6,6 +6,7 @@ import "./styles/base.css";
 import "./styles/render/github.css";
 import "./styles/render/document.css";
 import "./styles/render/compact.css";
+import "./styles/print.css";
 import { commands } from "./core/commands";
 import { installLogging, log } from "./core/log";
 import { isMarkdownPath, fileName } from "./core/paths";
@@ -14,6 +15,10 @@ import { AppStateStore, persistableSession } from "./core/state";
 import { addRecent, cleanRecent, removeRecent } from "./core/recent";
 import { Workspace, type CloseChoice } from "./core/workspace";
 import { SourceFindBackend } from "./editor/find";
+import { RenderedFindBackend } from "./render/findRendered";
+import { FindRouter, type FindSide } from "./ui/findRouter";
+import { NavHistory, type NavEntry } from "./core/history";
+import { mountPrinting } from "./ui/printing";
 import { setLineNumbers } from "./editor/createEditor";
 import { applyFormat, FORMAT_COMMANDS, type FormatHost, registerFormatCommands } from "./editor/formatCommands";
 import { codeBlocker } from "./editor/formatting";
@@ -25,17 +30,17 @@ import { showDialog, isDialogOpen } from "./ui/dialog";
 import { mountFindBar } from "./ui/findBar";
 import { formattingBlocker, mountFormatToolbar } from "./ui/formatToolbar";
 import { mountGotoLine } from "./ui/gotoLine";
-import { bindShortcutTitles, refreshShortcutTitles } from "./ui/shortcutTitles";
+import { bindShortcutTitles, refreshShortcutTitles, shortcutTitle } from "./ui/shortcutTitles";
 import { mountModeSwitch } from "./ui/modeSwitch";
 import { mountPanes, type Panes } from "./ui/panes";
 import { mountOutline } from "./outline/outline";
-import { foldAllSections, foldSectionAt, toggleSectionOfHeading, unfoldAllSections, unfoldSectionAt } from "./editor/folding";
+import { foldAllSections, foldSectionAt, revealPosition, toggleSectionOfHeading, unfoldAllSections, unfoldSectionAt } from "./editor/folding";
 import { followLink } from "./render/links";
 import { ExternalChanges } from "./core/external";
 import { ResumeDetector } from "./core/resume";
 import { RichContent } from "./render/rich";
 import { mermaidLoaded, setMermaidThemeSource } from "./render/mermaid";
-import { Monitor, Moon, SlidersHorizontal, Sun, type IconNode } from "lucide";
+import { ArrowLeft, ArrowRight, createElement as lucideElement, Monitor, Moon, SlidersHorizontal, Sun, type IconNode } from "lucide";
 import { mountAbout } from "./ui/about";
 import { mountAppearance } from "./ui/appearance";
 import { editActions, mountContextMenu } from "./ui/contextMenu";
@@ -75,7 +80,7 @@ async function main(): Promise<void> {
 
   const layout = buildLayout(document.getElementById("app")!, settings);
   const testMode = await host.testMode();
-  const overrides = testMode ? { nextPickPath: null as string[] | null, nextSavePath: null as string | null } : undefined;
+  const overrides = testMode ? { nextPickPath: null as string[] | null, nextSavePath: null as string | null, nextPdfPath: null as string | null } : undefined;
 
   // Opening links (S05). In test mode the opener is replaced by a recorder, so no browser or app starts.
   const opened: { kind: "url" | "path"; target: string }[] = [];
@@ -86,6 +91,30 @@ async function main(): Promise<void> {
       }
     : host;
   let panes: Panes | null = null;
+  let hoveredHref: string | null = null;
+  // ---- navigation history (S11, FR-LINK-03)
+  const nav = new NavHistory();
+  let syncNavButtons = () => {};
+  /** Where the reader is now: the tab and the source offset at the top of the view. */
+  const here = (): NavEntry | null => {
+    const d = ws.active;
+    return d ? { tabId: d.id, path: d.path, sourcePos: panes?.topPos() ?? 0 } : null;
+  };
+  const pushNav = (e: NavEntry | null) => {
+    if (!e) return;
+    nav.push(e);
+    syncNavButtons();
+  };
+  /** A jump that takes the reader more than one screen away from where the view is now. */
+  const farJump = (doc: Doc, pos: number): boolean => {
+    if (doc.mode === "source") {
+      const v = doc.view;
+      return Math.abs(v.lineBlockAt(Math.min(pos, v.state.doc.length)).top - v.scrollDOM.scrollTop) > v.scrollDOM.clientHeight;
+    }
+    const el = doc.rendered.elementAt(pos);
+    if (!el) return true;
+    return Math.abs(el.getBoundingClientRect().top - doc.rendered.el.getBoundingClientRect().top) > doc.rendered.el.clientHeight;
+  };
   const frames = (n: number) => new Promise<void>((r) => (function tick(i: number) { i <= 0 ? r() : requestAnimationFrame(() => tick(i - 1)); })(n));
   /** Scrolls the views of `doc` to the heading (or footnote) with this id. */
   const jumpToAnchor = (doc: Doc, id: string): boolean => {
@@ -97,10 +126,17 @@ async function main(): Promise<void> {
   };
   const follow = (doc: Doc, href: string) =>
     void followLink(href, doc.path, {
-      jumpToAnchor: (id) => jumpToAnchor(doc, id),
+      jumpToAnchor(id) {
+        const before = here();
+        const ok = jumpToAnchor(doc, id);
+        if (ok) pushNav(before);
+        return ok;
+      },
       async openMarkdown(path, anchor) {
+        const before = here();
         const target = await ws.open(path);
         if (!target) return false;
+        if (target.id !== before?.tabId || anchor) pushNav(before);
         if (anchor) {
           // The tab switch restores its own scroll position in the next frame: jump after it.
           await frames(2);
@@ -130,7 +166,16 @@ async function main(): Promise<void> {
           doc.view.dispatch({ changes: change, userEvent: "input.toggle-task" });
           return true;
         },
-        hoverLink: (href) => layout.setStatus(href ?? ""),
+        // Leaving a link clears only the link address, never an unrelated message shown meanwhile.
+        hoverLink: (href) => {
+          if (href !== null) {
+            hoveredHref = href;
+            layout.setStatus(href);
+          } else if (hoveredHref !== null) {
+            if (layout.status.textContent === hoveredHref) layout.setStatus("");
+            hoveredHref = null;
+          }
+        },
         undo(redoIt) {
           (redoIt ? redo : undo)(doc.view);
         },
@@ -178,6 +223,19 @@ async function main(): Promise<void> {
   commands.register({ id: "file.open", label: "Open…", shortcut: "Mod-o", enabled: idle, run: () => ws.openDialog() });
   commands.register({ id: "file.save", label: "Save", shortcut: "Mod-s", enabled: hasDoc, run: async () => void (await ws.save()) });
   commands.register({ id: "file.saveAs", label: "Save as…", shortcut: "Mod-Shift-s", enabled: hasDoc, run: async () => void (await ws.saveAs()) });
+  // ---- print and PDF export (S11)
+  const printing = mountPrinting({
+    ws,
+    settings,
+    state,
+    host,
+    layout,
+    isDark: () => theme.effective() === "dark",
+    openPath: (p) => opener.openPath(p),
+    overrides,
+  });
+  commands.register({ id: "file.print", label: "Print…", shortcut: "Mod-p", enabled: hasDoc, run: () => printing.print() });
+  commands.register({ id: "file.exportPdf", label: "Export to PDF…", enabled: hasDoc, run: () => printing.exportPdf() });
   commands.register({ id: "tab.close", label: "Close tab", shortcut: "Mod-w", altShortcuts: ["Mod-F4"], enabled: hasDoc, run: () => void ws.closeActive() });
   commands.register({ id: "tab.closeAll", label: "Close all tabs", enabled: hasDoc, run: () => void ws.closeAll() });
   commands.register({ id: "tab.closeOthers", label: "Close other tabs", enabled: () => idle() && ws.docs.length > 1, run: () => void ws.closeOthers() });
@@ -187,9 +245,39 @@ async function main(): Promise<void> {
   // ---- editing: find, replace, go to line, undo/redo (S03)
   const activeView = () => ws.active?.view ?? null;
   const goto = mountGotoLine(layout.dock, activeView, () => find.close(false));
+  // One bar, two backends: Rendered searches the rendered text, Source the source, Split the side that had the focus last (S11).
+  const sourceFind = new SourceFindBackend(activeView);
+  let focusSide: FindSide = "source";
+  const findSide = (): FindSide => {
+    const m = ws.active?.mode;
+    return m === "rendered" ? "rendered" : m === "split" ? focusSide : "source";
+  };
+  const renderedFind = new RenderedFindBackend({
+    view: () => (ws.active && ws.active.mode !== "source" ? ws.active.rendered : null),
+    reveal: (pos) => void (ws.active && revealPosition(ws.active.view, pos)),
+    source: sourceFind,
+    showInSplit(from) {
+      const d = ws.active;
+      if (!d) return;
+      ws.setMode(d, "split");
+      requestAnimationFrame(() => {
+        panes?.jumpTo(d, from);
+        d.view.focus();
+      });
+    },
+    hint: (t) => layout.setStatus(t, 4000),
+  });
   const find = mountFindBar(layout.dock, {
-    backend: new SourceFindBackend(activeView),
+    backend: new FindRouter({ source: sourceFind, rendered: renderedFind }, findSide),
     selectedText() {
+      const d = ws.active;
+      if (d && findSide() === "rendered") {
+        // The text selected in the rendered view (a single line).
+        const sel = getSelection();
+        if (!sel || sel.isCollapsed || !sel.anchorNode || !d.rendered.el.contains(sel.anchorNode)) return null;
+        const t = sel.toString();
+        return t.length <= 300 && !/[\r\n]/.test(t) ? t : null;
+      }
       const v = activeView();
       if (!v) return null;
       const { from, to } = v.state.selection.main;
@@ -197,17 +285,38 @@ async function main(): Promise<void> {
       const text = v.state.sliceDoc(from, to);
       return text.includes(String.fromCharCode(10)) || text.includes(String.fromCharCode(13)) ? null : text;
     },
-    focusEditor: () => activeView()?.focus(),
+    focusEditor() {
+      const d = ws.active;
+      if (!d) return;
+      if (findSide() === "rendered") d.rendered.el.focus({ preventScroll: true });
+      else d.view.focus();
+    },
     setStatus: (t) => layout.setStatus(t),
     onOpen: () => goto.close(false),
   });
   let lastActive: string | null = null;
+  let lastFindMode: Mode | null = null;
   ws.onChange(() => {
-    if (ws.activeId === lastActive) return;
+    const mode = ws.active?.mode ?? null;
+    const modeChanged = mode !== lastFindMode;
+    lastFindMode = mode;
+    if (ws.activeId === lastActive) {
+      // The mode of the tab changed (the views are not arranged yet: retarget after the panes followed).
+      if (modeChanged && find.isOpen) queueMicrotask(() => find.retarget());
+      return;
+    }
     lastActive = ws.activeId;
     goto.close(false);
-    if (ws.active) find.retarget();
+    if (ws.active) queueMicrotask(() => find.retarget());
     else find.close(false);
+  });
+  // Split: the side that had the focus last is searched.
+  document.addEventListener("focusin", (e) => {
+    const t = e.target as Element | null;
+    const side: FindSide | null = t?.closest?.("#pane-rendered") ? "rendered" : t?.closest?.("#pane-source") ? "source" : null;
+    if (!side || side === focusSide) return;
+    focusSide = side;
+    if (find.isOpen && ws.active?.mode === "split") find.retarget();
   });
   commands.register({ id: "find.open", label: "Find", shortcut: "Mod-f", enabled: hasDoc, run: () => find.open() });
   commands.register({ id: "find.replace", label: "Replace", shortcut: "Mod-h", enabled: hasDoc, run: () => find.open({ replace: true }) });
@@ -397,6 +506,8 @@ async function main(): Promise<void> {
     { command: "file.open" },
     { command: "file.save", separator: true },
     { command: "file.saveAs" },
+    { command: "file.print", separator: true },
+    { command: "file.exportPdf" },
     { command: "tab.close", separator: true },
     { command: "tab.closeOthers" },
     { command: "tab.closeAll" },
@@ -406,6 +517,69 @@ async function main(): Promise<void> {
     { command: "palette.open" },
     { command: "app.about" },
   ], { id: "app-menu", label: "Menu", beforeOpen: refreshStyles });
+
+  // ---- Back and Forward through link jumps and opened documents (S11, FR-LINK-03)
+  // Steps queue up: a second Alt+Left while the first is still arriving goes one step further back.
+  let navChain: Promise<void> = Promise.resolve();
+  const goNow = async (dir: "back" | "forward") => {
+    const cur = here();
+    if (!cur) return;
+    nav.prune((e) => e.path !== null || ws.docs.some((d) => d.id === e.tabId)); // an untitled tab that was closed is gone
+    try {
+      const e = dir === "back" ? nav.back(cur) : nav.forward(cur);
+      if (!e) return;
+      const doc = ws.docs.find((d) => d.id === e.tabId) ?? (e.path ? await ws.open(e.path) : null);
+      if (!doc) return;
+      ws.activate(doc.id);
+      await frames(2); // the tab switch restores its own scroll position in the next frame: jump after it
+      panes?.jumpTo(doc, e.sourcePos);
+    } finally {
+      syncNavButtons();
+    }
+  };
+  const go = (dir: "back" | "forward"): Promise<void> => (navChain = navChain.then(() => goNow(dir)).catch((e) => log.warn(`history step failed: ${e}`)));
+  commands.register({ id: "nav.back", label: "Back", shortcut: "Alt-ArrowLeft", enabled: () => hasDoc() && nav.canBack, run: () => go("back") });
+  commands.register({ id: "nav.forward", label: "Forward", shortcut: "Alt-ArrowRight", enabled: () => hasDoc() && nav.canForward, run: () => go("forward") });
+  const navButton = (id: string, label: string, icon: IconNode, command: string) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.id = id;
+    b.className = "icon-button";
+    b.setAttribute("aria-label", label);
+    b.append(lucideElement(icon, { width: 16, height: 16 }));
+    b.addEventListener("click", () => void commands.run(command));
+    return b;
+  };
+  const navBack = navButton("nav-back", "Back", ArrowLeft, "nav.back");
+  const navForward = navButton("nav-forward", "Forward", ArrowRight, "nav.forward");
+  layout.toolbar.append(navBack, navForward);
+  shortcutTitle(navBack, "Back", "nav.back");
+  shortcutTitle(navForward, "Forward", "nav.forward");
+  syncNavButtons = () => {
+    navBack.disabled = !nav.canBack;
+    navForward.disabled = !nav.canForward;
+  };
+  ws.onChange(syncNavButtons);
+  syncNavButtons();
+  // Mouse buttons 4 and 5. WebView2 would navigate its own (empty) history on them: the page takes them first.
+  // A press of button 4 or 5 fires pointerdown and then mouseup and / or auxclick (which ones depends on the source of
+  // the event): the press arms the step, the first of mouseup / auxclick takes it.
+  let armed: number | null = null;
+  for (const type of ["pointerdown", "mousedown", "mouseup", "auxclick"] as const) {
+    document.addEventListener(
+      type,
+      (e) => {
+        if (e.button !== 3 && e.button !== 4) return;
+        e.preventDefault();
+        if (type === "pointerdown") armed = e.button;
+        else if ((type === "mouseup" || type === "auxclick") && armed === e.button) {
+          armed = null;
+          void commands.run(e.button === 3 ? "nav.back" : "nav.forward");
+        }
+      },
+      true,
+    );
+  }
 
   // ---- modes (S04): the switch in the toolbar, the panes it drives, the shortcuts
   const modeSwitch = mountModeSwitch(layout.toolbar, (m) => {
@@ -421,7 +595,15 @@ async function main(): Promise<void> {
     scrollTo: (doc, pos) => panes!.jumpTo(doc, pos),
   });
   external.start();
-  const outline = mountOutline(layout, ws, settings, panes);
+  // An outline jump that takes the reader more than one screen away is a history step (S11).
+  const outlinePanes: Panes = {
+    topPos: () => panes!.topPos(),
+    jumpTo(doc, pos, opts) {
+      if (doc === ws.active && farJump(doc, pos)) pushNav(here());
+      panes!.jumpTo(doc, pos, opts);
+    },
+  };
+  const outline = mountOutline(layout, ws, settings, outlinePanes);
   commands.register({ id: "outline.toggle", label: "Show or hide the outline", shortcut: "Mod-Shift-o", run: () => outline.toggle() });
   // Section folding (FR-NAV-09). No default shortcuts: CodeMirror's fold keys need Ctrl+Alt on a Hungarian layout.
   /** Where the reader is: the heading at the top of the rendered view, else the caret. */
@@ -585,6 +767,8 @@ async function main(): Promise<void> {
     // Simulates a host event (a drop or a second instance) without the OS.
     handle.emitHostEvent = handleHostEvent;
     handle.external = external;
+    handle.printing = printing;
+    handle.nav = nav;
     // Pretends the machine slept for `ms`: the next tick of the resume detector sees the gap.
     handle.simulateResume = (ms = 60000) => {
       clockSkew += ms;

@@ -87,3 +87,47 @@
   --tok-property: #e8a27c;
   --tok-operator: #e3e6ea;
 }
+
+/* Print (S11): a document is always printed with the light colours, also in the dark theme. The values are those of the
+   light block above (`tools/printTokens.test.mjs` checks that). `[data-theme]` without a value so that tools/contrast.mjs does not
+   read this as a second dark block. */
+@media print {
+  :root[data-theme] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --bg-chrome: #f3f3f4;
+    --bg-sidebar: #f8f8f9;
+    --bg-tab-active: #ffffff;
+    --bg-code: #f3f4f6;
+    --bg-zebra: #f8f9fa;
+    --bg-hover: rgba(0, 0, 0, 0.07);
+    --bg-active-line: rgba(0, 0, 0, 0.04);
+    --bg-find-match: rgba(217, 115, 31, 0.28);
+    --bg-find-current: rgba(217, 115, 31, 0.6);
+    --bg-selection: rgba(60, 130, 220, 0.3);
+    --overlay: rgba(0, 0, 0, 0.35);
+    --shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+    --fg: #1f2328;
+    --caret: #1f2328;
+    --fg-muted: #596270;
+    --border: #d0d4d9;
+    --accent: #bb4f15;
+    --accent-text: #b24a12;
+    --fg-on-accent: #ffffff;
+    --focus-ring: #0b66c3;
+    --danger: #b3261e;
+    --danger-bg: rgba(179, 38, 30, 0.08);
+    --danger-border: rgba(179, 38, 30, 0.35);
+    --tok-heading: #0b5394;
+    --tok-keyword: #a626a4;
+    --tok-string: #2e7d32;
+    --tok-number: #a35200;
+    --tok-comment: #626b78;
+    --tok-meta: #626b78;
+    --tok-link: #0b66c3;
+    --tok-name: #1f2328;
+    --tok-type: #0b7285;
+    --tok-property: #8a3b12;
+    --tok-operator: #1f2328;
+  }
+}

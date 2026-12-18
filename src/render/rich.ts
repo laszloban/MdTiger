@@ -54,6 +54,37 @@ export class RichContent {
     this.mermaid.rerenderAll();
   }
 
+  /** Makes everything lazy ready for print (S11): all code blocks highlighted, all diagrams rendered (with a light copy when
+   *  `darkTheme`), all images loaded or failed. Resolves when done; a stuck image does not hold it longer than a few seconds. */
+  async prepareForPrint(darkTheme: boolean): Promise<void> {
+    const root = this.view.doc;
+    const blocks = Array.from(root.querySelectorAll<HTMLElement>(".code-block[data-lang]"));
+    await Promise.all(blocks.map((b) => this.highlighter.highlight(b)));
+    const deadline = Date.now() + 5000;
+    while (root.querySelector('.code-block[data-hl="pending"]') && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
+    await this.mermaid.prepareForPrint(darkTheme);
+    // The text of a web link is its address: print it once.
+    for (const a of Array.from(root.querySelectorAll<HTMLAnchorElement>('a[href^="http"]'))) {
+      const same = (a.textContent ?? "").trim() === (a.getAttribute("href") ?? "");
+      a.toggleAttribute("data-print-same", same);
+    }
+    const imgs = Array.from(root.querySelectorAll<HTMLImageElement>("img.md-image"));
+    for (const img of imgs) img.loading = "eager"; // lazy images in a pane that is not shown never load
+    await Promise.race([
+      Promise.all(
+        imgs.map((img) =>
+          img.complete || img.hidden
+            ? Promise.resolve()
+            : new Promise<void>((res) => {
+                img.addEventListener("load", () => res(), { once: true });
+                img.addEventListener("error", () => res(), { once: true });
+              }),
+        ),
+      ),
+      new Promise((r) => setTimeout(r, 6000)),
+    ]);
+  }
+
   /** Decorates the code blocks, diagrams and images in `roots` (and the roots themselves). */
   decorate(roots: HTMLElement[]): void {
     for (const root of roots) {

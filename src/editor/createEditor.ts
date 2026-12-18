@@ -37,8 +37,9 @@ export function normalizeKeyName(k: string): string {
 }
 
 /** CodeMirror's default keys minus the ones the formatting shortcuts own: Ctrl+I (select parent
- *  syntax), Ctrl+Enter (insert blank line), Ctrl+Shift+K (delete line). */
-const FORMATTING_KEYS = new Set(["mod-i", "mod-enter", "mod-shift-k"].map(normalizeKeyName));
+ *  syntax), Ctrl+Enter (insert blank line), Ctrl+Shift+K (delete line), and Alt+Left / Alt+Right (move by
+ *  syntax node; they are Back and Forward, FR-LINK-03). */
+const FORMATTING_KEYS = new Set(["mod-i", "mod-enter", "mod-shift-k", "alt-arrowleft", "alt-arrowright"].map(normalizeKeyName));
 export const editorKeymap = defaultKeymap.filter((b) => ![b.key, b.win].some((k) => k && FORMATTING_KEYS.has(normalizeKeyName(k))));
 
 /** Heading levels get their own class so the source can size them (subtly). */

@@ -292,6 +292,11 @@ export class RenderedView {
     this.applyFolds(true);
   }
 
+  /** The whole document is in the page: rendered find and print call this first (a big document is put in in slices at first). */
+  ensureComplete(): void {
+    this.flushTail();
+  }
+
   /** Puts every block of a big document into the page now (anything that needs the whole page calls this first). */
   private flushTail(): void {
     if (this.tailTimer) clearTimeout(this.tailTimer);

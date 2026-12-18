@@ -13,12 +13,13 @@ import { log } from "../core/log";
 import { holdOverlay } from "./dialog";
 import { WIDTH_INFO } from "./widthSwitch";
 
-export type SectionId = "appearance" | "editor" | "files" | "keys" | "system";
+export type SectionId = "appearance" | "editor" | "files" | "export" | "keys" | "system";
 
 const SECTIONS: { id: SectionId; label: string }[] = [
   { id: "appearance", label: "Appearance" },
   { id: "editor", label: "Editor" },
   { id: "files", label: "Files" },
+  { id: "export", label: "Export" },
   { id: "keys", label: "Keyboard shortcuts" },
   { id: "system", label: "System" },
 ];
@@ -222,6 +223,7 @@ export function mountSettingsPanel(deps: SettingsPanelDeps): SettingsPanel {
     buildAppearance(sections.get("appearance")!);
     buildEditor(sections.get("editor")!);
     buildFiles(sections.get("files")!);
+    buildExport(sections.get("export")!);
     buildKeys(sections.get("keys")!);
     buildSystem(sections.get("system")!);
     show(section);
@@ -252,7 +254,7 @@ export function mountSettingsPanel(deps: SettingsPanelDeps): SettingsPanel {
     return s;
   }
 
-  function numberInput(id: string, key: "font.size" | "content.width" | "zoom" | "recent.max", min: number, max: number, apply?: (n: number) => void): HTMLInputElement {
+  function numberInput(id: string, key: "font.size" | "content.width" | "zoom" | "recent.max" | "pdf.margins", min: number, max: number, apply?: (n: number) => void): HTMLInputElement {
     const i = el("input", { id, type: "number", min: String(min), max: String(max), step: "1" });
     const sync = () => {
       if (document.activeElement !== i) i.value = String(settings.get(key));
@@ -354,6 +356,29 @@ export function mountSettingsPanel(deps: SettingsPanelDeps): SettingsPanel {
     sec.append(row("Reopen the last session", checkbox("set-session-reopen", "session.reopen"), "When MdTiger starts without a file, its tabs come back."));
     sec.append(row("Recent files", numberInput("set-recent-max", "recent.max", 1, 50), "How many files the Open recent menu lists."));
     sec.append(row("", button("set-clear-recent", "Clear the recent files list", () => deps.clearRecent())));
+  }
+
+  function buildExport(sec: HTMLElement): void {
+    sec.append(
+      row(
+        "PDF page size",
+        select("set-pdf-size", "pdf.pageSize", [
+          { value: "A4", label: "A4" },
+          { value: "Letter", label: "Letter" },
+        ]),
+        "Export to PDF (File menu or the command palette). Printing uses the print dialog's own settings.",
+      ),
+    );
+    sec.append(
+      row(
+        "PDF orientation",
+        select("set-pdf-orientation", "pdf.orientation", [
+          { value: "portrait", label: "Portrait" },
+          { value: "landscape", label: "Landscape" },
+        ]),
+      ),
+    );
+    sec.append(row("PDF margins (mm)", numberInput("set-pdf-margins", "pdf.margins", 0, 50), "The same on all four sides."));
   }
 
   function buildSystem(sec: HTMLElement): void {

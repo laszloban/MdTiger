@@ -35,6 +35,12 @@ export function createBrowserHost(): Host {
     async pickSavePath() {
       return null;
     },
+    async pickPdfPath() {
+      return null;
+    },
+    async exportPdf() {
+      throw new Error("PDF export needs the desktop app");
+    },
     setTitle(title) {
       document.title = title;
     },

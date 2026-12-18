@@ -189,6 +189,36 @@ export class MermaidRenderer {
     }
   }
 
+  /** Print (S11): every diagram is rendered now, not when it comes near the viewport. With `light`, each finished diagram also
+   *  gets a copy in the light Mermaid theme (`.mermaid-print`, shown by the print stylesheet only), so a dark theme prints
+   *  dark text on white paper; without it, the copies are removed. Never changes what the screen shows. */
+  async prepareForPrint(light: boolean): Promise<void> {
+    const blocks = Array.from(this.scroller.querySelectorAll<HTMLElement>(".mermaid-block"));
+    for (const b of blocks) {
+      if (!b.querySelector(".mermaid-svg")) continue; // chrome not added yet (cannot happen after a render)
+      if (b.dataset.state === "pending") {
+        this.observer?.unobserve(b);
+        await this.render(b);
+      }
+    }
+    // A diagram that is being rendered (it came into view just now) is waited for.
+    const deadline = Date.now() + 15_000;
+    while (blocks.some((b) => b.dataset.state === "rendering") && Date.now() < deadline) await new Promise((r) => setTimeout(r, 30));
+    for (const b of blocks) {
+      b.querySelector(":scope > .mermaid-print")?.remove();
+      if (!light || b.dataset.state !== "done") continue;
+      try {
+        const svg = await renderSvg(blockCode(b), "default");
+        const copy = document.createElement("div");
+        copy.className = "mermaid-print";
+        copy.innerHTML = svg;
+        b.querySelector(".mermaid-svg")?.after(copy);
+      } catch {
+        /* the dark picture is printed instead */
+      }
+    }
+  }
+
   /** Renders every diagram again with the current theme (S08 calls this when the theme changes). */
   rerenderAll(): void {
     for (const b of this.blocks) {

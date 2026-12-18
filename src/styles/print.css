@@ -1,0 +1,154 @@
+/* Print and PDF export (S11, FR-EXPORT-01, FR-EXPORT-04). Only the rendered document of the shown tab is printed, in
+   the active rendering style, with the light colours (tokens.css re-declares them for print), whatever mode is on screen.
+   Nothing here changes the screen: the PDF is made with WebView2's PrintToPdf, which lays the page out with print media
+   without touching the window. */
+
+/* Screen: the light copy of a diagram (made for print in the dark theme) stays out of sight. */
+.rendered-doc .mermaid-print {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: var(--bg) !important;
+    color: var(--fg) !important;
+  }
+  /* The app around the document. */
+  body > :not(#app),
+  #toolbar,
+  #tabs,
+  #outline,
+  #banner,
+  #dock,
+  #status,
+  #toast,
+  #split-divider,
+  #pane-source,
+  .empty-state {
+    display: none !important;
+  }
+  #app,
+  #layout,
+  #main,
+  #column,
+  #content,
+  #workarea {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    position: static !important;
+  }
+  /* The rendered pane is shown in every mode and runs as long as the document. */
+  #pane-rendered,
+  #workarea[data-mode] #pane-rendered {
+    display: block !important;
+    height: auto !important;
+    contain: none !important;
+    overflow: visible !important;
+    flex: none !important;
+  }
+  .rendered-pane {
+    height: auto !important;
+    overflow: visible !important;
+    container-type: normal !important;
+  }
+  .rendered-doc.rendered {
+    --zoom: 1;
+    max-width: none !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    will-change: auto !important;
+  }
+  .rendered-doc,
+  .rendered-doc * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Interface inside the document. */
+  .rendered-doc .code-chrome,
+  .rendered-doc .copy-btn,
+  .rendered-doc .mermaid-toggle,
+  .rendered-doc > :is(h1, h2, h3, h4, h5, h6)::before,
+  .rendered-doc > .folded::after {
+    display: none !important;
+  }
+  /* Folded sections are printed open. */
+  .rendered-doc > .fold-hidden {
+    height: auto !important;
+    margin: revert !important;
+    padding: revert !important;
+    border: revert !important;
+    overflow: visible !important;
+  }
+  .rendered-doc .flash {
+    animation: none !important;
+  }
+
+  /* Code wraps instead of scrolling; tables and diagrams stay in one piece where they can. */
+  .rendered-doc .code-block pre,
+  .rendered-doc .mermaid-block pre {
+    white-space: pre-wrap !important;
+    overflow: visible !important;
+    overflow-wrap: anywhere !important;
+  }
+  .rendered-doc .table-wrap,
+  .rendered-pane[data-width-mode] .rendered-doc .table-wrap {
+    overflow: visible !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    position: static !important;
+    left: auto !important;
+    transform: none !important;
+  }
+  .rendered-doc table {
+    max-width: 100%;
+  }
+  .rendered-doc thead {
+    display: table-header-group;
+  }
+  .rendered-doc tr,
+  .rendered-doc img,
+  .rendered-doc .mermaid-block,
+  .rendered-doc .mermaid-svg,
+  .rendered-doc blockquote,
+  .rendered-doc .code-block {
+    break-inside: avoid;
+  }
+  .rendered-doc :is(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+  }
+  .rendered-doc img,
+  .rendered-doc .mermaid-svg svg {
+    max-width: 100%;
+  }
+  .rendered-doc .mermaid-svg {
+    overflow: visible !important;
+  }
+
+  /* A diagram made for the dark theme is replaced by its light copy (prepared by the print code). */
+  .rendered-doc .mermaid-block:has(> .mermaid-print) > .mermaid-svg {
+    display: none !important;
+  }
+  .rendered-doc .mermaid-block[data-state="done"]:not([data-show="source"]) > .mermaid-print {
+    display: block;
+    text-align: center;
+  }
+  .rendered-doc .mermaid-print svg {
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* The address of a web link follows its text (not when the text is the address). */
+  .rendered-doc a[href^="http"]:not([data-print-same])::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
+  }
+}

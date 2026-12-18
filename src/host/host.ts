@@ -25,6 +25,13 @@ export type HostEvent =
 /** A watched file changed or went away (S10). `mtime` is the file's modification time now (`changed` only). */
 export type FileEvent = { type: "changed"; path: string; mtime: number } | { type: "removed"; path: string };
 
+export interface PdfOptions {
+  pageSize: "A4" | "Letter";
+  /** All four margins in millimetres. */
+  marginsMm: number;
+  orientation: "portrait" | "landscape";
+}
+
 export type LogLevel = "info" | "warn" | "error";
 
 export interface Host {
@@ -41,6 +48,10 @@ export interface Host {
   pickFiles(): Promise<string[]>;
   /** Native Save As dialog. Null if cancelled. */
   pickSavePath(defaultName: string): Promise<string | null>;
+  /** Native Save dialog for a PDF (S11). `dir` is where it opens (default: the user's Documents folder). Null if cancelled. */
+  pickPdfPath(defaultName: string, dir: string | null): Promise<string | null>;
+  /** Writes the shown page as a PDF with WebView2's PrintToPdf, using the print stylesheet (S11, FR-EXPORT-04). Rejects with a message. */
+  exportPdf(path: string, options: PdfOptions): Promise<void>;
   /** Sets the native window title. */
   setTitle(title: string): void;
   /** True when the shell runs in test mode (MDTIGER_TEST=1). */
