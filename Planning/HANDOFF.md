@@ -2,214 +2,260 @@
 
 | | |
 |---|---|
-| **Date** | 2026-12-11 |
-| **State** | S01–S09 verified, committed and pushed. **S10 is next.** Working tree clean. |
-| **Purpose** | Lets a Claude Code session on another machine (a dedicated VM for UI development) carry on the coordinating role from where the previous session stopped. |
+| **Date** | 2026-12-19 |
+| **State** | S01–S11 verified. **S12 (packaging and release) is implemented, committed and pushed, but not yet verified**: it waits for the owner's manual acceptance (§4) and decisions on its open issues (§3). After that comes the 1.0.0 release (§5). |
+| **Purpose** | Lets a team mate (or their Claude Code session) carry on the coordinating role from where the previous session stopped. Replaces the handoff of 2026-12-11. |
 
 Read this file first, then [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
-§1–§7. Everything below that the repo already records is only pointed to, not
-repeated.
+§1–§7 and [steps/S12-packaging-and-release.md](steps/S12-packaging-and-release.md).
+Anything the repo already records is only pointed to here, not repeated.
 
 ## 1. Target
 
 MdTiger is the owner's own Markdown viewer and editor, replacing Zettlr for
 reading and lightly editing mostly AI-generated Markdown (tables, Mermaid,
-code blocks). Goals in one line each:
+code blocks).
 
 - Fast: ≤ 1 s warm, ≤ 2 s cold start (NFR-01); big documents stay smooth.
-- Three modes per tab: Rendered, Source, Split. Live preview is phase 2 but
+- Three modes per tab: Rendered, Source, Split. Live preview is phase 2, and
   the architecture keeps it possible (NFR-09).
 - Survives sleep, hibernate and network changes without modal dialogs
   (NFR-10/11).
 - Windows first; per-user install without admin; default `.md` handler.
-- Public, MIT-licensed repo `laszloban/MdTiger` (personal account). Keep
-  every document free of company names and internal paths.
+- Public, MIT-licensed repo `laszloban/MdTiger`. Keep every document free of
+  company names and internal paths.
 
-Full requirements: [FUNCTIONAL_REQUIREMENTS.md](FUNCTIONAL_REQUIREMENTS.md)
-(Draft 0.7). Steps: [steps/](steps/) S01–S12.
+Requirements: [FUNCTIONAL_REQUIREMENTS.md](FUNCTIONAL_REQUIREMENTS.md).
+Steps: [steps/](steps/) S01–S12.
 
 ## 2. Where things stand
 
 | Step | Status | Commit |
 |---|---|---|
-| S01–S09 | Verified | see IMPLEMENTATION_PLAN §1 (S09 = `7e99979`) |
-| **S10** External changes, resilience, performance | **Not started – next** | |
-| S11 Find in Rendered view, link history, print, **direct PDF export** | Not started | |
-| S12 Packaging and release | Not started | |
+| S01–S11 | Verified, all open issues decided | see IMPLEMENTATION_PLAN §1 (S10 `804737f`, S11 `ea04267`) |
+| **S12** Packaging and release | **Done, awaiting verification** | `3388b3e`, committed before verification, at the owner's request, so this handoff has the code; see §6 for the commit procedure once verified |
 
-Requirements added during implementation (all already in the step files):
+What S12 built (details in the step file §6):
 
-| ID | What | Step |
+- **Installer:** NSIS, per user, to `%LOCALAPPDATA%\Programs\MdTiger`; registers
+  `.md` / `.markdown` with ProgId `MdTiger.md` and the tiger document icon,
+  plus a Default apps entry. WebView2 `downloadBootstrapper`. Uninstall keeps
+  settings unless "Also remove settings, styles and logs" is ticked (default
+  off). An upgrade keeps settings and closes a running MdTiger.
+  Tauri 2.12.6 cannot set the document icon or the install folder, so
+  `src-tauri/installer.nsi` is a copy of Tauri's template with two marked
+  changes, and `src-tauri/installer-hooks.nsh` adds the rest. Read
+  `docs/release.md` before updating Tauri.
+- **Portable zip:** a `portable.flag` next to the exe moves settings, styles,
+  drafts, logs and WebView data into `data\` beside it.
+- **Version:** `package.json` is the single source; `tools/set-version.mjs`
+  writes the other files. Release 1.0.0. The exe shows "MdTiger contributors".
+- **Release tooling:** `tools/release.ps1` (checks, perf, installer, portable
+  zip, SHA-256 checksums, CHANGELOG template, winget manifest) into
+  `release\<version>\` (git-ignored); `.github/workflows/release.yml` builds a
+  **draft** GitHub Release on a `v*` tag, with a marked place for a later
+  signing step; winget manifest in `winget/` with `winget/README.md`.
+- **Docs:** README (features, install, SmartScreen note, default app, generated
+  shortcut table, build and test, releasing) with light and dark screenshots
+  in `docs/images/`; `CHANGELOG.md`; `docs/release.md`.
+- **S10-05 carry-over fixed:** the shell queues `host-event`s until the page
+  reports ready (`src-tauri/src/main.rs`, `recovery.rs`).
+
+Tests on the VM (release build): Vitest 445, cargo 52, e2e 143 of 143; the
+install test (`MDTIGER_INSTALL_TEST=1`, `tests/e2e/s12-install.test.mjs`)
+7 of 7. `tools/release.ps1 -SkipChecks` ran end to end on 2026-12-19.
+`npm run perf` meets every target except the Rendered scroll median (S12-01).
+
+## 3. S12 open issues waiting for the owner
+
+The coordinator's recommendation is in the last column. The step file §7 has
+the full text.
+
+| ID | Issue | Recommendation |
 |---|---|---|
-| FR-CODE-09 | Code-fence language completion and unknown-tag marker | S09 (done) |
-| FR-STYLE-06 | Rendered width switch: Fixed (800 px) / Wide tables / Full | S08 (done) |
-| FR-APP-07 | Own context menu, WebView2's never shown | S09 (done) |
-| FR-EXPORT-04 | Export to PDF directly (WebView2 `PrintToPdf`), A4 default | **S11** |
-| FR-EDIT-12 | Paste rich text (Word, browser) as Markdown | Phase 2 (C) |
-| FR-MD-06 | Inline TeX math (`$…$`, `$$…$$`) rendered with MathJax | Phase 2 (C) |
+| S12-01 | `npm run perf` misses "Rendered scroll, 200 px per frame, median ≤ 20 ms" on some runs on the VM (17 to 36 ms). S10 and S11 had the same miss; S12 changed no front-end code. | Keep the target, judge it on real hardware. |
+| S12-02 | The install test cannot double-click a file: Windows 11 shows its "How do you want to open this file" chooser until a default is picked, so the test runs the ProgId's registered command. | Accept; manual checks 2 and 3 cover the real double-click. |
+| S12-03 | The installer uses copies of Tauri 2.12.6's NSIS template (`installer.nsi`, `installer-lang-en.nsh`), which must be refreshed when Tauri is updated. | Accept; documented, and the install test catches a broken copy. |
+| S12-04 | winget identifier `MdTiger.MdTiger`, publisher "MdTiger contributors". The manifest holds the hash of the local build; the CI build differs. | **Owner decides the identifier.** Regenerate the manifest from the published installer before submitting (`winget/README.md`). |
+| S12-05 | A silent install creates no desktop shortcut unless `/DESKTOP` is given. | Accept. |
+| S12-06 | An upgrade closes a running MdTiger without asking (silent) or after one OK (interactive). | Accept: unsaved text is kept as drafts. |
+| S12-07 | The `.md` document icon is generated by a script, not designed. | Accept, or the owner supplies an icon (`tools/make-doc-icon.ps1` lists the sizes). |
+| S12-08 | README screenshots use `tests/fixtures/showcase.md`, whose text still says "spike". | **Fix before release:** a small sample document in `docs/` and new screenshots (`tools/screenshots.mjs`). |
+| S12-09 | The release is unsigned: SmartScreen warns; winget's checks may flag it. | As decided (OI-03): SignPath later; the workflow has the place. |
+| S12-10 | The first install-test run deleted a pre-existing `%APPDATA%\MdTiger` on the VM. | Already fixed in the test; for the record only. |
 
-## 3. How the work is run
+## 4. Manual acceptance (the owner)
+
+Use `release\1.0.0\MdTiger_1.0.0_x64-setup.exe` (build it with
+`tools/release.ps1` on a fresh clone). Run installers from PowerShell or
+Explorer, **not Git Bash**: Git Bash turns `/S` into `S:/` and the GUI
+installer starts instead.
+
+1. **Install** without admin rights, ideally on a clean user account: goes to
+   `%LOCALAPPDATA%\Programs\MdTiger`, Start menu entry with the tiger icon;
+   the last page has an unticked desktop-shortcut box.
+2. **Explorer:** double-click a `.md` file. Windows first shows its app
+   chooser if another Markdown app is registered; pick MdTiger. The file
+   opens; a second double-click on another file adds a tab. `.md` files show
+   the tiger icon once MdTiger is the default.
+3. **Default app:** the banner's *Make default…* → pick MdTiger in Windows'
+   Default apps → the banner is gone at the next start.
+4. **Start time:** cold start after a reboot ≤ 2 s; warm start ≤ 1 s.
+5. **Clipboard:** copy code from MdTiger, paste into Word, Outlook and Teams:
+   plain text, original whitespace.
+6. **Hibernate and resume** with several tabs open, one unsaved: everything
+   intact, no dialogs.
+7. **Themes:** light, dark and follow system, including switching Windows'
+   mode while MdTiger is open.
+8. **Real use:** a day of work replacing Zettlr; note anything annoying as
+   new open issues.
+9. **Uninstall:** the program, shortcuts and association are gone; settings
+   stay, or are removed when the box is ticked.
+10. **Upgrade** from an earlier build (e.g. reinstall over 1.0.0): settings
+    and the association are kept.
+11. **Portable:** unzip `MdTiger_1.0.0_x64-portable.zip` to a folder, run it;
+    settings and logs appear in `data\` next to the exe, nothing in
+    `%APPDATA%\MdTiger`.
+
+Known and accepted: printing or exporting a PDF from the fixed Dark theme
+comes out dark when the app runs **inside a Remote Desktop session**; at the
+physical console it is light (S11-10). Don't report it again over RDP.
+
+## 5. Releasing 1.0.0 (after verification)
+
+Full steps in `docs/release.md`; in short:
+
+1. Fix S12-08 (screenshots) and anything else the owner wants before 1.0.
+2. Commit, then tag `v1.0.0` and push the tag (owner's word needed).
+3. The workflow builds a **draft** GitHub Release with the installer, the zip
+   and checksums. The owner checks and publishes it.
+4. Regenerate the winget manifest with the hash of the **published**
+   installer, then the owner submits it to `microsoft/winget-pkgs`
+   (`winget/README.md`, e.g. with `wingetcreate`).
+
+## 6. How the work is run
 
 The owner verifies everything by hand; the coordinating Claude session
 plans, delegates, reviews and commits.
 
-1. **One implementation session per step**, on a cheaper model (Sonnet),
-   in the repo folder, no worktree. Its brief: read the plan protocol (§2),
-   the step file, the S07–S09 implementation notes/gotchas; carry-overs from
-   earlier steps; the rules in §5 below; **do not commit**; stop at
-   status *Done, awaiting verification* and report test counts, deviations,
-   open issues and manual checks.
-2. The coordinator summarises that report for the owner: what was built,
-   deviations, each open issue with a recommendation, the manual checks.
+1. **One implementation session per step**, on a cheaper model (Sonnet), in
+   the repo folder, no worktree. Its brief: the step file, the plan, the
+   rules in §8, carry-overs from earlier steps; **do not commit**; stop at
+   *Done, awaiting verification* and report test counts, deviations, open
+   issues (with proposals) and manual checks.
+2. The coordinator checks the report (re-runs what is cheap to re-run) and
+   summarises it for the owner: what was built, each open issue with a
+   recommendation, the manual checks.
 3. The owner answers per issue and runs the manual checks. Feedback goes back
-   to the same step session (it has the context) until the owner is happy.
+   to the same step session until the owner is happy.
 4. On the owner's "commit": set the step to *Verified* in plan §1, add a
    "Verified by the user (date)" line above the step's §7, mark its open
-   issues **Decided**, commit `S<nn>: <title>`, then
+   issues **Decided (date)**, commit `S<nn>: <title>`, then
    `Plan: record S<nn> commit` with the hash in the status table, push.
-5. Ideas the owner raises mid-way are added as requirements (dated) to
-   FUNCTIONAL_REQUIREMENTS, the plan's coverage table (§8) and the step that
-   will build them, then committed when the owner says so.
+   For S12 the code is already committed: once verified, do the plan and
+   step-file updates (and any fixes) in one commit, e.g.
+   `S12: verified`, then record its hash.
+5. Ideas the owner raises mid-way are added as dated requirements to
+   FUNCTIONAL_REQUIREMENTS, plan §8 and the step that will build them.
 
 **Never commit or push anything unless the owner says so in that turn.**
 
-## 4. Decisions (the ones not obvious from the code)
+## 7. Decisions (the ones not obvious from the code)
 
-Recorded in the docs; listed here so they aren't re-opened:
+- **Tauri 2** over WPF + WebView2 after a spike (`spike/RESULTS.md`).
+  `spike/` is frozen.
+- Plain TypeScript, **no UI framework**; CodeMirror 6 + `@lezer/markdown` as
+  the **single parser** for editor and rendered view; DOMPurify; Mermaid
+  lazily; Lucide icons. The editor text is the only source of truth.
+- Drafts are files in `<profile>\drafts`, so unsaved text survives crashes,
+  upgrades and hibernate.
+- No heading numbering, no in-document TOC (outline sidebar instead), no
+  folder/workspace mode.
+- Keyboard: the owner types on a **Hungarian** layout: no Ctrl+Alt (AltGr)
+  shortcuts. Headings are Alt+1…6; Alt+Left/Right are Back/Forward (S11-04).
+- Rendered fixed width 800 px; width mode and theme are per app.
+- Print and PDF always use the light palette (`forceLightTheme()` in
+  `src/ui/printing.ts`); the window shows light for about a second during
+  PDF export from dark (S11-09, accepted).
+- External changes: a file watcher (S10) reloads clean files silently and
+  asks only for dirty ones. Files on Remote Desktop redirected drives
+  (`\\tsclient`) are not reloaded (S10-08, accepted).
+- Release: unsigned (SignPath later), GitHub Releases + winget; CI runs
+  `check:ci` without the e2e suites (they need a desktop session).
 
-- **Tauri 2** over WPF + WebView2 after a spike (`spike/RESULTS.md`): both
-  passed, Tauri started faster (0.44 s vs 0.84 s). `spike/` is frozen.
-- Plain TypeScript, **no UI framework**; CodeMirror 6 + `@lezer/markdown`
-  as the **single parser** for editor and rendered view; DOMPurify; Mermaid
-  lazily; Lucide icons.
-- The editor text is the only source of truth; all edits are CodeMirror
-  transactions.
-- Drafts are files in `<profile>\drafts`; invalid UTF-8 opens lossily with a
-  notice on save (OI-06).
-- No heading numbering anywhere; no in-document TOC; outline sidebar instead.
-- No workspace / folder mode; tabs only.
-- Formatting toolbar disabled in Rendered mode and inside code (S07).
-- Keyboard (owner types on a **Hungarian** layout): no Ctrl+Alt (AltGr)
-  shortcuts; digits by `KeyboardEvent.code`, except where the typed
-  character is meant: **Alt+0** (paragraph) and **Ctrl+0 / Ctrl+Plus / Ctrl+Minus**
-  (zoom) match the typed `0`, `+`, `-`. Headings are **Alt+1…6**. Avoid
-  `` ` ``, `[`, `]`, `\`.
-- Rendered fixed width 800 px ("about an A4 page at 11 pt" – the owner likes
-  it). Width mode and theme are per app, not per tab.
-- Settings the user sets (fonts, size, width) beat any style, built-in or
-  custom; an empty font setting means "the style's font".
-- Ctrl+N opens new documents in Split (you can't type in Rendered).
-- Links: `http(s)` open in the default browser (needs
-  `opener:allow-default-urls`, guarded by a Rust test).
-- Release: unsigned (SignPath later), GitHub Releases + winget, CI on
-  GitHub Actions without the e2e suites (plan §7, OI-01…07).
-
-## 5. Rules for any session working in the repo
+## 8. Rules for any session working in the repo
 
 - **No Unicode glyphs in the UI** (they rendered as missing-glyph boxes):
   Lucide icons or CSS/SVG shapes only.
-- Colours only as tokens in `src/styles/tokens.css` (both light and dark
-  blocks); text pairs go into `tools/contrast.mjs`. `tools/colors.test.mjs`
-  fails on a literal colour elsewhere. Rendered-view CSS lives in
+- Colours only as tokens in `src/styles/tokens.css` (light and dark blocks);
+  text pairs go into `tools/contrast.mjs`. Rendered-view CSS lives in
   `@layer render` so custom styles win.
+- **No static `::highlight()` rules** in any CSS file: they slow down
+  scrolling of big documents; `findRendered.ts` injects them only while a
+  search has matches (S11-08).
 - A new Rust command must be registered in **both** handler lists in
-  `src-tauri/src/main.rs` (normal and test mode); the cargo test
-  `handler_lists_match` checks it. E2E tests run in test mode, so anything
-  that differs in the real app (clipboard, opener, dialogs) must also be
-  checked by hand on the release exe – S09's menu Paste passed every test
-  and still failed in the real app.
+  `src-tauri/src/main.rs`; the cargo test `handler_lists_match` checks it.
+  E2E runs in test mode, so anything that differs in the real app (clipboard,
+  opener, dialogs, print) must also be checked by hand on the release exe.
 - Don't call `navigator.clipboard.readText()` (WebView2 permission prompt
   hangs); use `host.clipboardText()`.
-- Write files containing Windows paths or apostrophes with the editor
-  tools, not shell heredocs (backslashes got mangled several times).
-- If a running MdTiger locks `mdtiger.exe` or blocks the e2e run (single
-  instance), **ask the owner to close it; never kill it.**
+- Write files containing Windows paths or apostrophes with editor tools, not
+  shell heredocs; keep sources LF (`.gitattributes`; a cargo test reads
+  `main.rs` by `\n`).
+- If a running MdTiger that you did not start locks `mdtiger.exe` or blocks
+  the e2e run (single instance), **ask the owner to close it; never kill it.**
 
-## 6. Machine setup on the VM
+## 9. Machine setup
 
-Versions on the previous machine: Node.js 26.13.1 (LTS, via winget), Rust
-1.100.0, Windows 11. Needed:
+Needed (versions used: Node.js 26 LTS, Rust 1.100, Windows 11, WebView2 159):
 
 1. Git, and a clone of `https://github.com/laszloban/MdTiger`.
 2. Node.js LTS (`winget install OpenJS.NodeJS.LTS`).
-3. Rust via rustup, MSVC toolchain, plus the Visual Studio Build Tools
-   "Desktop development with C++" workload (Tauri prerequisite).
-4. WebView2 Runtime (already present on Windows 11).
+3. Rust via rustup (MSVC toolchain) plus the Visual Studio Build Tools
+   "Desktop development with C++" workload.
+4. WebView2 Runtime (part of Windows 11).
 5. `npm ci` in the repo root.
-6. `npm run check` once to prove the setup: typecheck, Vitest, the release
-   build (`tauri build --no-bundle`), `cargo test`, then every e2e suite
-   (`node --test --test-concurrency=1 tests/e2e/`). Expect about 386 Vitest,
-   40 cargo and 116 e2e tests, all green.
+6. `npm run check` once: typecheck, Vitest, release build
+   (`tauri build --no-bundle`), bundle budget, `cargo test`, then every e2e
+   suite. Expect Vitest 445, cargo 52, e2e 143, all green.
+   `npm run perf` for the performance targets; `tools/release.ps1` for the
+   installer and zip.
 
-Shell notes from the previous machine (check whether they still apply):
+Notes:
 
-- Node wasn't on `PATH` in Claude Code's shells. Call it by full path,
-  e.g. `& "C:\Program Files\nodejs\npx.cmd" tauri build --no-bundle` in
-  PowerShell, and **check the exe timestamp** afterwards – a pipe once hid a
-  failed build that reported exit 0.
-- `core.autocrlf=true`; `.gitattributes` keeps sources LF and fixtures
-  byte-exact.
-- Logs: `%LOCALAPPDATA%\MdTiger\logs\mdtiger.log`. Settings:
-  `%APPDATA%\MdTiger\settings.json` (+ `state.json`, `window.json`,
-  `styles\`). The test template style is
-  `docs/examples/default-template.css` (copy it into `styles\` to pick it in
-  the View menu).
+- The e2e suites drive the real window over CDP and need the desktop: don't
+  use the machine during a run. A dedicated VM works well, but run e2e
+  files **one at a time** (the npm script does): `node --test` with several
+  files runs them in parallel, and the single-instance app then collides.
+- On a VM viewed through TightVNC, the VNC server opens the clipboard after
+  every change; the e2e helpers `setClipboard` / `clipboard` in
+  `tests/e2e/lib/app.mjs` retry for that. Use them, never a one-shot
+  `Set-Clipboard`.
+- Check the exe timestamp after a build: a pipe once hid a failed build that
+  reported exit 0.
+- Data locations: settings `%APPDATA%\MdTiger\settings.json` (+ `state.json`,
+  `window.json`, `styles\`), logs `%LOCALAPPDATA%\MdTiger\logs\mdtiger.log`.
+  The install test (`MDTIGER_INSTALL_TEST=1`) installs into the current
+  user profile; it removes its install and registry entries afterwards and
+  cleans up only when its preconditions held (S12-10).
 
-**Why the VM helps:** the e2e tests drive the real window over CDP and need
-focus. Every intermittent e2e failure so far (S04, S06-11) came from the
-owner using the machine during a run. On the VM, runs can go unattended –
-still don't run them while the owner is working *inside* the VM.
-
-## 7. Declined paths
+## 10. Declined paths
 
 | Path | Why not |
 |---|---|
-| Extending Zettlr | Slow startup, no code-block selection/copy, error dialogs after hibernate; upstream issues too deep. |
+| Extending Zettlr | Slow startup, no code-block copy, error dialogs after hibernate. |
 | WPF + WebView2 shell | Worked in the spike, but slower start and two UIs to maintain. |
-| A second Markdown library for rendering | One Lezer tree for editor and view keeps offsets, scroll sync and live preview possible. |
-| Folder/workspace mode, file tree | Tabs cover the use; FR-FILE-08 Won't. |
-| In-document TOC generation, heading numbering | Outline sidebar instead; AI documents number their own headings. |
+| A second Markdown library for rendering | One Lezer tree keeps offsets, scroll sync and live preview possible. |
+| Folder/workspace mode, file tree | Tabs cover the use (FR-FILE-08 Won't). |
 | `localStorage` for drafts | Lost with the WebView profile; drafts are files. |
-| `tauri-plugin-window-state` | Didn't fit the off-screen rules; ~100 lines of own code (S09). |
-| PowerShell `Get-Clipboard` for menu Paste | ~0.3 s and fragile; `clipboard-win` crate instead. |
-| `navigator.clipboard` for Paste | WebView2 asks the user for permission and the call hangs. |
+| `navigator.clipboard` / PowerShell for Paste | Permission prompt hangs / slow; `clipboard-win` crate instead. |
 | Code signing for 1.0 | Cost; SignPath Foundation later (OI-03). |
-| Per-tab width mode | Per app is simpler and what the owner wants (S08-02). |
-| Ctrl+Shift+1…6 for headings | Ctrl+Shift+3 is `+` (zoom) on the Hungarian layout; moved to Alt+1…6. |
+| Tauri's stock install folder `%LOCALAPPDATA%\MdTiger` | It is MdTiger's own data folder; the installer uses `%LOCALAPPDATA%\Programs\MdTiger` (S12-03). |
+| Polling `\\tsclient` drives for changes | Remote Desktop redirected drives only; not worth it (S10-08). |
 
-## 8. Open questions and things to watch
+## 11. Phase 2 backlog
 
-- **S10 next** – the owner already asked for detection of files changed
-  outside MdTiger; that is S10 §3.1–3.2. Carry-overs into the S10 brief:
-  - S08-05: the custom-styles folder is polled once a second; S10's watcher
-    can take that over (and `settings.json`, also polled since S09).
-  - S09-02: reopened session tabs all load at start; S10's performance
-    work should measure it with many/large files and add lazy placeholder
-    tabs if needed.
-  - S04 e2e: the Split mode-switch and scroll-sync tests failed twice in
-    one full run on 2026-12-10 and passed 10/10 alone. Re-check on the VM;
-    if they still flake with nobody touching the machine, it's a real race.
-- **S11** gets FR-EXPORT-04 (direct PDF) – read its §3.5.
-- **S12**: the installer must register ProgId `MdTiger.md`
-  (`system::PROG_ID`, S09-07). *Make default…* currently falls back to the
-  general Default apps page until the app is registered.
-- Phase 2 backlog (C items): live preview, paste rich text as Markdown
-  (FR-EDIT-12), inline TeX math with MathJax (FR-MD-06), self-contained HTML export, copy as rich text, Mermaid
-  colours from the theme tokens (S08-07), and the rest of plan §8's
-  "Later" row.
-- Not yet decided: nothing blocking. Each step's §7 holds its decided
-  issues.
-
-## 9. Starting the next step (S10)
-
-Suggested brief for the S10 implementation session (adapt as needed):
-
-> Implement step S10 of MdTiger: `Planning/steps/S10-resilience-and-performance.md`.
-> Read first `Planning/HANDOFF.md`, `Planning/IMPLEMENTATION_PLAN.md` (§2–§7),
-> the step file, and the §6 notes/gotchas of S07–S09. Carry-overs: S08-05
-> and the S09 `settings.json` poll can move to the watcher; S09-02 lazy
-> session tabs if the measurements need it; check the S04 e2e flake. Follow
-> the rules in HANDOFF §5. Before the e2e run, make sure nobody is using the
-> VM. Do NOT commit. Done when all S10 tests pass in `npm run check`, §6 and
-> §7 are written, the status says *Done, awaiting verification*, and your
-> final message lists test counts, deviations, open issues and manual checks.
+Live preview; paste rich text as Markdown (FR-EDIT-12); inline TeX math with
+MathJax (FR-MD-06); self-contained HTML export; copy as rich text; Mermaid
+colours from the theme tokens (S08-07); "Show in folder" selecting the file
+(S11-02); and the rest of plan §8's "Later" row.
