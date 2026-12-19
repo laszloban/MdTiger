@@ -2,6 +2,7 @@ name: Release
 
 # A tag like v1.0.0 builds the installer and the portable zip and creates a DRAFT GitHub release with both files and
 # their checksums. Nothing is published: the owner reviews the draft and publishes it by hand.
+# A tag like v1.0.0-rc.1 builds the same files for version 1.0.0 and publishes them as a PRERELEASE for testing.
 
 on:
   push:
@@ -30,7 +31,9 @@ jobs:
         run: |
           node tools/set-version.mjs --check
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ("v$version" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} does not match version $version" }
+          # v1.0.0 is the release; v1.0.0-rc.1 (any suffix after a hyphen) is a test build of the same version.
+          $tag = '${{ github.ref_name }}'
+          if ($tag -ne "v$version" -and -not $tag.StartsWith("v$version-")) { throw "tag $tag does not match version $version" }
 
       # Typecheck, unit tests, release build, cargo test. The end-to-end suites need a desktop session and are run
       # locally by tools/release.ps1 before the tag is pushed.
@@ -55,4 +58,11 @@ jobs:
         run: |
           $tag = '${{ github.ref_name }}'
           $notes = "MdTiger $tag`n`nThe installer and the portable zip are not code-signed: on first run Windows SmartScreen may warn, choose More info, then Run anyway. SHA-256 checksums are in SHA256SUMS.txt.`n`nSee CHANGELOG.md for what changed."
-          gh release create $tag --draft --title "MdTiger $tag" --notes $notes (Get-ChildItem release -File | ForEach-Object { $_.FullName })
+          $files = Get-ChildItem release -File | ForEach-Object { $_.FullName }
+          if ($tag.Contains('-')) {
+            # A test build: published at once as a prerelease, so it can be downloaded and tried; never "Latest".
+            $notes = "Test build of MdTiger $tag for manual acceptance. Not the final release.`n`n$notes"
+            gh release create $tag --prerelease --title "MdTiger $tag" --notes $notes $files
+          } else {
+            gh release create $tag --draft --title "MdTiger $tag" --notes $notes $files
+          }
