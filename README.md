@@ -41,11 +41,10 @@ to `%APPDATA%` or `%LOCALAPPDATA%`.
 **winget:** `winget install MdTiger.MdTiger` (once the package is accepted; see [winget/](winget/README.md)).
 
 **macOS** (`MdTiger_<version>_universal.dmg`, Apple silicon and Intel, macOS 11 or later) and **Linux**
-(`.deb`, `.AppImage`): built from the same code, but Windows is the platform MdTiger is made and tested on. Not
-yet working there: PDF export ([#2](https://github.com/laszloban/MdTiger/issues/2)), Paste in the context menu
-([#3](https://github.com/laszloban/MdTiger/issues/3); Cmd/Ctrl+V works), and the dark window background at
-startup ([#4](https://github.com/laszloban/MdTiger/issues/4)). The macOS app is not notarized: open it the first
-time with right-click, **Open** (or *System Settings > Privacy & Security > Open Anyway*).
+(`.deb`, `.AppImage`): built from the same code, but Windows is the platform MdTiger is made and tested on; the
+installer features (default app banner, document icon, portable mode) are Windows-only. PDF export on Linux uses
+GTK's *Print to File* printer. The macOS app is not notarized: open it the first time with right-click, **Open**
+(or *System Settings > Privacy & Security > Open Anyway*).
 
 ### The download is not signed
 

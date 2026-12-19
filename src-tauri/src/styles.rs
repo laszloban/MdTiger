@@ -59,7 +59,13 @@ pub fn read_in(dir: &Path, name: &str) -> Option<StyleText> {
     if !safe_name(name) {
         return None;
     }
-    let path = dir.join(format!("{name}.css"));
+    // The list accepts any case of `.css`; on a case-sensitive file system (Linux) `A.CSS` is not `A.css`.
+    let path = [dir.join(format!("{name}.css"))]
+        .into_iter()
+        .chain(fs::read_dir(dir).ok()?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| {
+            p.file_stem().is_some_and(|s| s == name) && p.extension().is_some_and(|x| x.eq_ignore_ascii_case("css"))
+        }))
+        .find(|p| p.is_file())?;
     let bytes = fs::read(&path).ok()?;
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(&bytes);
     Some(StyleText { css: String::from_utf8_lossy(bytes).into_owned(), mtime: mtime_ms(&path) })

@@ -124,6 +124,15 @@ pub fn clipboard_text() -> String {
             Err(e) => logging::info(&format!("clipboard: no text to paste ({e})")),
         }
     }
+    // macOS and Linux (X11 and Wayland).
+    #[cfg(not(windows))]
+    {
+        match arboard::Clipboard::new().and_then(|mut c| c.get_text()) {
+            Ok(text) => return text,
+            Err(e) => logging::info(&format!("clipboard: no text to paste ({e})")),
+        }
+    }
+    #[allow(unreachable_code)]
     String::new()
 }
 

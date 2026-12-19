@@ -4,7 +4,8 @@
 //! background (what WebView2 paints before the page does, and while resizing)
 //! and the title bar must already match the chosen theme, so the setting is
 //! read here, before the window exists. For "system" the Windows
-//! `AppsUseLightTheme` registry value decides.
+//! `AppsUseLightTheme` registry value decides (macOS: `AppleInterfaceStyle`;
+//! Linux: the GNOME `color-scheme` setting or the GTK theme's name).
 
 use tauri::Theme;
 
@@ -58,9 +59,36 @@ pub fn system_is_dark() -> bool {
     }
 }
 
-#[cfg(not(windows))]
+/// macOS: `AppleInterfaceStyle` is "Dark" in dark mode (also while Auto is dark) and missing in light mode.
+#[cfg(target_os = "macos")]
 pub fn system_is_dark() -> bool {
-    false
+    use objc2_foundation::{ns_string, NSUserDefaults};
+    let style = NSUserDefaults::standardUserDefaults().stringForKey(ns_string!("AppleInterfaceStyle"));
+    style.is_some_and(|s| s.to_string().eq_ignore_ascii_case("dark"))
+}
+
+/// Linux: the desktop's colour scheme (GNOME 42+ and others that follow `org.gnome.desktop.interface`), else a GTK theme
+/// whose name says dark. False (light) when neither can be read.
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn system_is_dark() -> bool {
+    let get = |key: &str| {
+        std::process::Command::new("gsettings")
+            .args(["get", "org.gnome.desktop.interface", key])
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+    };
+    parse_gsettings_dark(get("color-scheme").as_deref(), || get("gtk-theme"))
+}
+
+/// `color-scheme` decides when it says dark or light; "default" (or no value) falls back to the GTK theme's name.
+pub fn parse_gsettings_dark(color_scheme: Option<&str>, gtk_theme: impl FnOnce() -> Option<String>) -> bool {
+    match color_scheme.map(|s| s.trim().trim_matches('\'')) {
+        Some("prefer-dark") => true,
+        Some("prefer-light") => false,
+        _ => gtk_theme().is_some_and(|t| t.to_ascii_lowercase().contains("dark")),
+    }
 }
 
 /// `Some(true)` when the `reg query` output says AppsUseLightTheme is 1, `Some(false)` for 0.
@@ -99,6 +127,16 @@ mod tests {
         assert!(!is_dark(Some(Theme::Light), true));
         assert!(is_dark(None, true));
         assert!(!is_dark(None, false));
+    }
+
+    #[test]
+    fn gsettings_output_is_read() {
+        let none = || None;
+        assert!(parse_gsettings_dark(Some("'prefer-dark'\n"), none));
+        assert!(!parse_gsettings_dark(Some("'prefer-light'\n"), || Some("'Adwaita-dark'".into())));
+        assert!(parse_gsettings_dark(Some("'default'\n"), || Some("'Yaru-dark'\n".into())));
+        assert!(!parse_gsettings_dark(Some("'default'\n"), || Some("'Adwaita'\n".into())));
+        assert!(!parse_gsettings_dark(None, none));
     }
 
     #[test]

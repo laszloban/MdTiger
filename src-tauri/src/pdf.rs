@@ -1,4 +1,5 @@
-//! Export to PDF (FR-EXPORT-04, S11): WebView2's `PrintToPdf` on the main webview, with no print dialog. The page is
+//! Export to PDF (FR-EXPORT-04, S11): WebView2's `PrintToPdf` on the main webview, with no print dialog (macOS:
+//! WKWebView's print operation saved to a file; Linux: WebKitGTK's print operation to GTK's file printer). The page is
 //! laid out with print media (the print stylesheet), so the window on screen does not change.
 
 use serde::Deserialize;
@@ -83,8 +84,8 @@ pub async fn export_pdf(window: tauri::WebviewWindow, path: String, options: Pdf
             Err(e)
         }
         Err(_) => {
-            logging::warn("export pdf: no answer from WebView2 in 120 s");
-            Err("WebView2 did not finish the PDF".to_string())
+            logging::warn("export pdf: no answer from the webview in 120 s");
+            Err("the webview did not finish the PDF".to_string())
         }
     }
 }
@@ -154,9 +155,150 @@ fn start_print(wv: &tauri::webview::PlatformWebview, path: &str, o: &PdfOptions,
     }
 }
 
-#[cfg(not(windows))]
-fn start_print(_wv: &tauri::webview::PlatformWebview, _path: &str, _o: &PdfOptions, _tx: std::sync::mpsc::Sender<Result<(), String>>) -> Result<(), String> {
-    Err("PDF export needs Windows".to_string())
+/// macOS: WKWebView's print operation, saved to the file instead of a printer, without the print or progress panel.
+/// It must run modal for the window: a plain `runOperation` prints blank pages from a WKWebView.
+#[cfg(target_os = "macos")]
+fn start_print(wv: &tauri::webview::PlatformWebview, path: &str, o: &PdfOptions, tx: std::sync::mpsc::Sender<Result<(), String>>) -> Result<(), String> {
+    mac::start_print(wv, path, o, tx)
+}
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use std::cell::RefCell;
+    use std::sync::mpsc::Sender;
+
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyObject, Bool, NSObject};
+    use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly};
+    use objc2_app_kit::{NSPaperOrientation, NSPrintInfo, NSPrintJobSavingURL, NSPrintOperation, NSPrintSaveJob, NSPrintingPaginationMode, NSWindow};
+    use objc2_foundation::{NSSize, NSString, NSURL};
+    use objc2_web_kit::WKWebView;
+
+    use super::{margin_inches, paper_inches, PdfOptions};
+
+    type Done = Sender<Result<(), String>>;
+
+    pub struct Ivars {
+        tx: RefCell<Option<Done>>,
+    }
+
+    define_class!(
+        // Receives the end of the print operation.
+        #[unsafe(super(NSObject))]
+        #[thread_kind = MainThreadOnly]
+        #[name = "MdTigerPdfDelegate"]
+        #[ivars = Ivars]
+        pub struct PdfDelegate;
+
+        impl PdfDelegate {
+            #[unsafe(method(printOperationDidRun:success:contextInfo:))]
+            fn did_run(&self, _op: &NSPrintOperation, success: Bool, _ctx: *mut std::ffi::c_void) {
+                if let Some(tx) = self.ivars().tx.borrow_mut().take() {
+                    let _ = tx.send(if success.as_bool() { Ok(()) } else { Err("WebKit could not write the file".to_string()) });
+                }
+            }
+        }
+    );
+
+    pub fn start_print(wv: &tauri::webview::PlatformWebview, path: &str, o: &PdfOptions, tx: Done) -> Result<(), String> {
+        let mtm = MainThreadMarker::new().ok_or("PDF export must start on the main thread")?;
+        const POINTS_PER_INCH: f64 = 72.0;
+        unsafe {
+            let webview: &WKWebView = &*(wv.inner() as *const WKWebView);
+            let window: &NSWindow = &*(wv.ns_window() as *const NSWindow);
+
+            let shared = NSPrintInfo::sharedPrintInfo();
+            let info: Retained<NSPrintInfo> = msg_send![&shared, copy];
+            let (w, h) = paper_inches(&o.page_size);
+            info.setPaperSize(NSSize::new(w * POINTS_PER_INCH, h * POINTS_PER_INCH));
+            // Set after the paper size: landscape swaps its width and height.
+            info.setOrientation(if o.orientation == "landscape" { NSPaperOrientation::Landscape } else { NSPaperOrientation::Portrait });
+            let m = margin_inches(o.margins_mm) * POINTS_PER_INCH;
+            info.setTopMargin(m);
+            info.setBottomMargin(m);
+            info.setLeftMargin(m);
+            info.setRightMargin(m);
+            info.setHorizontalPagination(NSPrintingPaginationMode::Fit);
+            info.setVerticalPagination(NSPrintingPaginationMode::Automatic);
+            info.setHorizontallyCentered(false);
+            info.setVerticallyCentered(false);
+            info.setJobDisposition(NSPrintSaveJob);
+            let url = NSURL::fileURLWithPath(&NSString::from_str(path));
+            let dict = info.dictionary();
+            let _: () = msg_send![&dict, setObject: &*url, forKey: NSPrintJobSavingURL];
+
+            let op = webview.printOperationWithPrintInfo(&info);
+            op.setShowsPrintPanel(false);
+            op.setShowsProgressPanel(false);
+            // Without a frame the printed view has no size and the pages come out blank.
+            if let Some(view) = op.view() {
+                view.setFrame(webview.bounds());
+            }
+
+            let delegate = PdfDelegate::alloc(mtm).set_ivars(Ivars { tx: RefCell::new(Some(tx)) });
+            let delegate: Retained<PdfDelegate> = msg_send![super(delegate), init];
+            op.runOperationModalForWindow_delegate_didRunSelector_contextInfo(
+                window,
+                Some(&*(Retained::as_ptr(&delegate) as *const AnyObject)),
+                Some(sel!(printOperationDidRun:success:contextInfo:)),
+                std::ptr::null_mut(),
+            );
+            // The operation does not retain its delegate: keep this small object for the life of the app.
+            std::mem::forget(delegate);
+        }
+        Ok(())
+    }
+}
+
+/// Linux: WebKitGTK's print operation to GTK's "Print to File" printer, without the print dialog.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn start_print(wv: &tauri::webview::PlatformWebview, path: &str, o: &PdfOptions, tx: std::sync::mpsc::Sender<Result<(), String>>) -> Result<(), String> {
+    use gtk::{PageOrientation, PageSetup, PaperSize, PrintSettings, Unit};
+    use webkit2gtk::{PrintOperation, PrintOperationExt};
+
+    let settings = PrintSettings::new();
+    settings.set_printer(&file_printer_name());
+    settings.set(gtk::PRINT_SETTINGS_OUTPUT_FILE_FORMAT, Some("pdf"));
+    let uri = gtk::glib::filename_to_uri(path, None).map_err(|e| e.to_string())?;
+    settings.set(gtk::PRINT_SETTINGS_OUTPUT_URI, Some(uri.as_str()));
+
+    let setup = PageSetup::new();
+    let (w, h) = paper_inches(&o.page_size);
+    setup.set_paper_size(&PaperSize::new_custom("mdtiger", "MdTiger", w * MM_PER_INCH, h * MM_PER_INCH, Unit::Mm));
+    setup.set_orientation(if o.orientation == "landscape" { PageOrientation::Landscape } else { PageOrientation::Portrait });
+    let m = margin_inches(o.margins_mm) * MM_PER_INCH;
+    setup.set_top_margin(m, Unit::Mm);
+    setup.set_bottom_margin(m, Unit::Mm);
+    setup.set_left_margin(m, Unit::Mm);
+    setup.set_right_margin(m, Unit::Mm);
+
+    let op = PrintOperation::new(&wv.inner());
+    op.set_print_settings(&settings);
+    op.set_page_setup(&setup);
+    // "failed" comes before "finished": the receiver takes the first answer.
+    let tx_failed = tx.clone();
+    op.connect_failed(move |_, err| {
+        let _ = tx_failed.send(Err(format!("WebKit could not write the file: {err}")));
+    });
+    op.connect_finished(move |_| {
+        let _ = tx.send(Ok(()));
+    });
+    op.print();
+    Ok(())
+}
+
+/// GTK names its file printer in the user's language ("Print to File" in English), and WebKit looks the printer up by
+/// that name: ask GTK's own translation for it.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn file_printer_name() -> String {
+    use std::ffi::{CStr, CString};
+    extern "C" {
+        fn dgettext(domain: *const std::ffi::c_char, msgid: *const std::ffi::c_char) -> *mut std::ffi::c_char;
+    }
+    let domain = CString::new("gtk30").unwrap();
+    let msgid = CString::new("Print to File").unwrap();
+    // SAFETY: dgettext returns msgid itself or a string owned by the translation catalogue; both outlive this copy.
+    unsafe { CStr::from_ptr(dgettext(domain.as_ptr(), msgid.as_ptr())) }.to_string_lossy().into_owned()
 }
 
 #[cfg(test)]

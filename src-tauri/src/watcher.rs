@@ -27,6 +27,14 @@ pub fn key_of(path: &str) -> String {
     path.replace('/', "\\").to_lowercase()
 }
 
+/// The path with the symlinks of its folder resolved (the file itself may be gone or not there yet).
+#[cfg(not(windows))]
+fn real_path(path: &str) -> Option<String> {
+    let p = Path::new(path);
+    let dir = p.parent()?.canonicalize().ok()?;
+    Some(dir.join(p.file_name()?).to_string_lossy().into_owned())
+}
+
 fn dir_key(path: &str) -> Option<String> {
     Path::new(path).parent().map(|d| key_of(&d.to_string_lossy()))
 }
@@ -60,7 +68,8 @@ impl Registry {
                 for path in &ev.paths {
                     let key = key_of(&path.to_string_lossy());
                     if let Some(orig) = named.get(&key) {
-                        p.insert(key, (orig.clone(), Instant::now()));
+                        // Keyed by the path as named, so its real-path spelling is the same entry.
+                        p.insert(key_of(orig), (orig.clone(), Instant::now()));
                     }
                 }
             }
@@ -72,7 +81,16 @@ impl Registry {
     }
 
     fn publish(&self) {
-        *self.named.lock().unwrap_or_else(|e| e.into_inner()) = self.files.clone();
+        #[allow(unused_mut)]
+        let mut named = self.files.clone();
+        // macOS reports events under the real path (`/var/...` is `/private/var/...`): name that spelling too.
+        #[cfg(not(windows))]
+        for path in self.files.values() {
+            if let Some(real) = real_path(path) {
+                named.entry(key_of(&real)).or_insert_with(|| path.clone());
+            }
+        }
+        *self.named.lock().unwrap_or_else(|e| e.into_inner()) = named;
     }
 
     pub fn watch(&mut self, path: &str) -> Result<(), String> {
