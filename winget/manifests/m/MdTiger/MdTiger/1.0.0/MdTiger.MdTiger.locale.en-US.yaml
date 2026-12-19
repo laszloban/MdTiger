@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: MdTiger.MdTiger
+PackageVersion: 1.0.0
+PackageLocale: en-US
+Publisher: MdTiger contributors
+PublisherUrl: https://github.com/laszloban/MdTiger
+PublisherSupportUrl: https://github.com/laszloban/MdTiger/issues
+PackageName: MdTiger
+PackageUrl: https://github.com/laszloban/MdTiger
+License: MIT
+LicenseUrl: https://github.com/laszloban/MdTiger/blob/main/LICENSE
+Copyright: Copyright (c) 2026 MdTiger contributors
+ShortDescription: A fast Markdown viewer and editor
+Description: MdTiger opens Markdown files instantly, renders tables, Mermaid diagrams and code blocks (with selectable, copyable code), and lets you edit the source with a formatting toolbar. Works offline.
+Moniker: mdtiger
+Tags:
+- markdown
+- editor
+- viewer
+- mermaid
+ReleaseNotesUrl: https://github.com/laszloban/MdTiger/releases/tag/v1.0.0
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

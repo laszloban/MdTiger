@@ -81,3 +81,23 @@ Machine: Intel(R) Core(TM) i5-14600KF, 8 threads, 16 GB RAM, Windows 10.0.26300
 | Session restore: 8 normal tabs | report only | 401 ms until all tabs are in | window shown after 545 ms, 8 tabs, wait 247 ms |
 | Session restore: big.md + 8 normal tabs | report only | 1923 ms until all tabs are in | window shown after 1406 ms, 9 tabs, wait 1066 ms |
 | Session restore: 5 x big.md copies | report only | 1531 ms until all tabs are in | window shown after 1434 ms, 5 tabs, wait 706 ms |
+
+## 2026-12-18 22:28
+
+Machine: Intel(R) Core(TM) i5-14600KF, 8 threads, 16 GB RAM, Windows 10.0.26300
+
+| Measure | Target | Result | Notes |
+|---|---|---|---|
+| Warm startup, no document | <= 0.5 s | 402 ms median | min 374, max 434, first run 417 (10 runs) |
+| Warm startup, showcase.md | <= 1 s (aim 0.6 s) | 487 ms median | min 467, max 519, first run 487 (10 runs) |
+| Open big.md (2 MB), time to first paint | <= 3 s | 1273 ms median | min 1224, max 1285, first run 1273 (5 runs) |
+| Typing in big.md, source (200 keys), p90 | < 50 ms | 16 ms | median 16, max 24, 159 slower than 16 ms |
+| Typing in big.md, split (200 keys), p90 | < 50 ms | 24 ms | median 16, max 56, 199 slower than 16 ms |
+| Scrolling big.md, Rendered, 200 px per frame, median frame | <= 20 ms | 35.8 ms **MISSED** | p90 101.6, max 153.0 |
+| Scrolling big.md, Rendered, 2000 px per frame, median frame | report only | 87.7 ms | p90 145.5, max 176.4 |
+| Outline click to heading visible, big.md | <= 200 ms | 11 ms worst of 3 | 11, 6, 6 |
+| Memory: working set, no document | report only | 409 MB | one small document |
+| Memory: working set, 10 tabs incl. big.md | report only | 776 MB | all processes of the app |
+| Session restore: 8 normal tabs | report only | 279 ms until all tabs are in | window shown after 560 ms, 8 tabs, wait 56 ms |
+| Session restore: big.md + 8 normal tabs | report only | 1976 ms until all tabs are in | window shown after 1326 ms, 9 tabs, wait 1133 ms |
+| Session restore: 5 x big.md copies | report only | 1738 ms until all tabs are in | window shown after 1476 ms, 5 tabs, wait 891 ms |

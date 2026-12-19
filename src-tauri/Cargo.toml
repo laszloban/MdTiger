@@ -1,6 +1,6 @@
 [package]
 name = "mdtiger"
-version = "0.1.0"
+version = "1.0.0"
 description = "MdTiger: a fast Markdown viewer and editor"
 license = "MIT"
 edition = "2021"

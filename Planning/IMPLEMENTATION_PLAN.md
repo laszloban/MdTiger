@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | v1.0 – S01–S11 verified, ready to start S12 |
+| **Status** | v1.0 – S01–S11 verified; S12 done, awaiting the owner's manual acceptance |
 | **Date** | 2026-11-25 |
-| **Handoff** | [HANDOFF.md](HANDOFF.md): state, decisions, rules and setup for continuing on another machine (2026-12-11) |
+| **Handoff** | [HANDOFF.md](HANDOFF.md): state, decisions, rules and setup for continuing the work (2026-12-19) |
 | **What to build** | [FUNCTIONAL_REQUIREMENTS.md](FUNCTIONAL_REQUIREMENTS.md) (Draft 0.7) |
 | **Technology** | Tauri 2 + one TypeScript front end, decided after the [spike](../spike/RESULTS.md) |
 | **Scope** | Phase 1: every **M** and **S** requirement. **C** items and live preview (phase 2) are out, but NFR-09 keeps live preview possible. |
@@ -28,7 +28,7 @@ checked it; then it is committed and pushed.
 | [S09](steps/S09-settings-palette-integration.md) | Settings, command palette, window and default app | Verified | 7e99979 | 8 (S09-01 to S09-08), all decided |
 | [S10](steps/S10-resilience-and-performance.md) | External changes, resilience, performance | Verified | 804737f | 8 (S10-01 to S10-08), all decided |
 | [S11](steps/S11-rendered-find-history-print.md) | Find in Rendered view, link history, print | Verified | ea04267 | 10 (S11-01 to S11-10), all decided |
-| [S12](steps/S12-packaging-and-release.md) | Packaging and release | Not started | | |
+| [S12](steps/S12-packaging-and-release.md) | Packaging and release | Done, awaiting verification | | 10 (S12-01 to S12-10) |
 
 Status values: *Not started* → *In progress* → *Done, awaiting verification*
 → *Verified*. Only the user sets *Verified*.

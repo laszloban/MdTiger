@@ -19,6 +19,7 @@ mod window;
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde_json::json;
@@ -36,6 +37,70 @@ pub struct AppState {
     close_pending: AtomicBool,
     /// The front end has acknowledged the close request (it is alive).
     close_acked: AtomicBool,
+    /// `host-event`s wait here while the page is not ready (S10-05).
+    host_queue: Mutex<HostQueue>,
+}
+
+/// Events for the page (second launch, file drop) and whether the page can take them. A page that is still
+/// loading, or reloading after a renderer failure, has no listener yet: an event emitted then is lost.
+#[derive(Default)]
+pub struct HostQueue {
+    ready: bool,
+    pending: Vec<serde_json::Value>,
+}
+
+impl HostQueue {
+    /// The event to send right now (page ready), or None when it was kept for later.
+    fn offer(&mut self, payload: serde_json::Value) -> Option<serde_json::Value> {
+        if self.ready {
+            Some(payload)
+        } else {
+            self.pending.push(payload);
+            None
+        }
+    }
+
+    fn loading(&mut self) {
+        self.ready = false;
+    }
+
+    /// The page reports ready: the events kept so far, in order.
+    fn become_ready(&mut self) -> Vec<serde_json::Value> {
+        self.ready = true;
+        std::mem::take(&mut self.pending)
+    }
+}
+
+/// Sends a `host-event` to the page now if it is ready, otherwise when it reports ready.
+pub fn emit_host_event(app: &AppHandle, payload: serde_json::Value) {
+    let now = {
+        let state = app.state::<AppState>();
+        let mut q = state.host_queue.lock().unwrap_or_else(|e| e.into_inner());
+        q.offer(payload)
+    };
+    match now {
+        Some(payload) => {
+            let _ = app.emit("host-event", payload);
+        }
+        None => logging::info("page not ready: host event queued"),
+    }
+}
+
+/// The page is loading again (renderer failure): events wait until it reports ready.
+pub fn page_loading(app: &AppHandle) {
+    app.state::<AppState>().host_queue.lock().unwrap_or_else(|e| e.into_inner()).loading();
+}
+
+fn page_ready(app: &AppHandle) {
+    let pending = {
+        let state = app.state::<AppState>();
+        let mut q = state.host_queue.lock().unwrap_or_else(|e| e.into_inner());
+        q.become_ready()
+    };
+    for payload in pending {
+        logging::info("page ready: queued host event delivered");
+        let _ = app.emit("host-event", payload);
+    }
 }
 
 /// If the front end doesn't acknowledge a close request within this time, the
@@ -61,6 +126,7 @@ fn app_ready(app: AppHandle, state: State<AppState>, ms_since_navigation: f64) {
     let process_ms = state.started.elapsed().as_secs_f64() * 1000.0;
     logging::info(&format!("ready ProcessMs={process_ms:.0} FrontMs={ms_since_navigation:.0}"));
     show_main(&app);
+    page_ready(&app);
 }
 
 #[tauri::command]
@@ -137,7 +203,7 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
             for p in paths {
                 let path = p.to_string_lossy().into_owned();
                 logging::info(&format!("drop event: {path}"));
-                let _ = window.app_handle().emit("host-event", json!({ "type": "drop", "path": path }));
+                emit_host_event(window.app_handle(), json!({ "type": "drop", "path": path }));
             }
         }
         _ => {}
@@ -169,7 +235,7 @@ fn main() {
             logging::info(&format!("second instance forwarded {} path(s)", paths.len()));
             for path in paths {
                 logging::info(&format!("open event: {path}"));
-                let _ = app.emit("host-event", json!({ "type": "open", "path": path }));
+                emit_host_event(app, json!({ "type": "open", "path": path }));
             }
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
@@ -179,7 +245,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .on_window_event(on_window_event)
-        .manage(AppState { started, initial, shown: AtomicBool::new(false), close_pending: AtomicBool::new(false), close_acked: AtomicBool::new(false) })
+        .manage(AppState { started, initial, shown: AtomicBool::new(false), close_pending: AtomicBool::new(false), close_acked: AtomicBool::new(false), host_queue: Mutex::new(HostQueue::default()) })
         .setup(|app| {
             // Created in code (not in tauri.conf.json) so the WebView data
             // folder can be set. Hidden until the front end reports "ready".
@@ -307,6 +373,32 @@ fn main() {
 }
 
 #[cfg(test)]
+mod host_queue_tests {
+    use super::HostQueue;
+    use serde_json::json;
+
+    #[test]
+    fn events_wait_until_the_page_is_ready_and_keep_their_order() {
+        let mut q = HostQueue::default();
+        assert!(q.offer(json!({ "path": "a" })).is_none(), "nothing is delivered before the first ready");
+        assert!(q.offer(json!({ "path": "b" })).is_none());
+        let kept = q.become_ready();
+        assert_eq!(kept, vec![json!({ "path": "a" }), json!({ "path": "b" })]);
+        assert_eq!(q.offer(json!({ "path": "c" })), Some(json!({ "path": "c" })), "a ready page gets events at once");
+        assert!(q.become_ready().is_empty(), "delivered events are not delivered twice");
+    }
+
+    #[test]
+    fn a_reloading_page_queues_again() {
+        let mut q = HostQueue::default();
+        q.become_ready();
+        q.loading(); // renderer failure: the page is reloading
+        assert!(q.offer(json!(1)).is_none());
+        assert_eq!(q.become_ready(), vec![json!(1)]);
+    }
+}
+
+#[cfg(test)]
 mod capability_tests {
     /// Opening a link needs both the command and a URL scope: `allow-open-url` alone refuses every
     /// address ("Not allowed to open url"). The end-to-end tests replace the opener, so guard it here.
@@ -322,6 +414,18 @@ mod capability_tests {
             .collect();
         assert!(perms.iter().any(|p| p == "opener:allow-open-url"));
         assert!(perms.iter().any(|p| p == "opener:allow-default-urls"));
+    }
+
+    /// The installer registers the ProgId the app compares against (system::PROG_ID) for both extensions.
+    #[test]
+    fn installer_registers_the_progid_constant() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).expect("valid JSON");
+        let assoc = &conf["bundle"]["fileAssociations"][0];
+        assert_eq!(assoc["name"], crate::system::PROG_ID);
+        let exts: Vec<&str> = assoc["ext"].as_array().expect("ext list").iter().filter_map(|e| e.as_str()).collect();
+        assert_eq!(exts, ["md", "markdown"]);
+        let hooks = include_str!("../installer-hooks.nsh");
+        assert!(hooks.contains(&format!("\"{}\"", crate::system::PROG_ID)), "the installer hooks use the same ProgId");
     }
 
     /// The test-mode and the normal handler lists must hold the same commands (the test one only adds `test_*`): a command

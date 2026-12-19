@@ -1,0 +1,58 @@
+name: Release
+
+# A tag like v1.0.0 builds the installer and the portable zip and creates a DRAFT GitHub release with both files and
+# their checksums. Nothing is published: the owner reviews the draft and publishes it by hand.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+
+      - name: The tag matches the version in the files
+        shell: pwsh
+        run: |
+          node tools/set-version.mjs --check
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} does not match version $version" }
+
+      # Typecheck, unit tests, release build, cargo test. The end-to-end suites need a desktop session and are run
+      # locally by tools/release.ps1 before the tag is pushed.
+      - run: npm run check:ci
+
+      - name: Build the installer
+        run: npx tauri build --bundles nsis
+
+      # SIGNING (OI-03, not yet): add the signing step here, between the build and the packaging, for example the
+      # SignPath GitHub action on src-tauri/target/release/bundle/nsis/*.exe and src-tauri/target/release/mdtiger.exe.
+      # Packaging below takes whatever is at those paths, so nothing else has to change. If the installer is signed
+      # after `tauri build`, the uninstaller inside it stays unsigned unless `bundle.windows.signCommand` is used.
+
+      - name: Package the installer, the portable zip and the checksums
+        shell: pwsh
+        run: tools/package.ps1 -OutDir release
+
+      - name: Draft the GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $notes = "MdTiger $tag`n`nThe installer and the portable zip are not code-signed: on first run Windows SmartScreen may warn, choose More info, then Run anyway. SHA-256 checksums are in SHA256SUMS.txt.`n`nSee CHANGELOG.md for what changed."
+          gh release create $tag --draft --title "MdTiger $tag" --notes $notes (Get-ChildItem release -File | ForEach-Object { $_.FullName })

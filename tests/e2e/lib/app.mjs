@@ -75,7 +75,7 @@ function killTree(pid) {
 
 // ------------------------------------------------------------------ CDP
 
-async function connectCdp(port, timeoutMs = 20000) {
+export async function connectCdp(port, timeoutMs = 20000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
@@ -251,24 +251,26 @@ export function clipboard() {
  * @param {string}   [opts.profile]     reuse this profile folder (default: a fresh one)
  * @param {object}   [opts.settings]    written to settings.json before the start (if the profile has none yet)
  * @param {boolean}  [opts.waitForPage] wait for the page (default true)
+ * @param {string}   [opts.exe]         another copy of the exe (the portable test)
+ * @param {boolean}  [opts.portable]    no profile override: the exe picks its own `data\` folder (needs portable.flag)
  */
-export async function launchApp({ files = [], env = {}, profile, settings, waitForPage = true } = {}) {
-  if (!existsSync(EXE)) throw new Error(`${EXE} not found: build first with: npx tauri build --no-bundle (a plain cargo build --release makes an exe that loads the dev server URL)`);
+export async function launchApp({ files = [], env = {}, profile, settings, waitForPage = true, exe = EXE, portable = false } = {}) {
+  if (!existsSync(exe)) throw new Error(`${EXE} not found: build first with: npx tauri build --no-bundle (a plain cargo build --release makes an exe that loads the dev server URL)`);
   if (running.size === 0 && mdtigerRunning()) {
     throw new Error("another MdTiger is running; close it first (single-instance: the test launch would be handed over to it)");
   }
-  const profileDir = profile ?? newProfileDir();
-  mkdirSync(profileDir, { recursive: true });
+  const profileDir = portable ? join(dirname(exe), "data") : (profile ?? newProfileDir());
+  if (!portable) mkdirSync(profileDir, { recursive: true });
   if (settings && !existsSync(join(profileDir, "settings.json"))) writeFileSync(join(profileDir, "settings.json"), JSON.stringify(settings));
   const port = await freePort();
   const fullEnv = {
     ...process.env,
-    MDTIGER_PROFILE_DIR: profileDir,
+    MDTIGER_PROFILE_DIR: portable ? "" : profileDir,
     MDTIGER_TEST: "1",
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
     ...env,
   };
-  const child = spawn(EXE, files, { env: fullEnv, stdio: "ignore", windowsHide: false });
+  const child = spawn(exe, files, { env: fullEnv, stdio: "ignore", windowsHide: false });
   running.add(child);
   child.on("exit", () => running.delete(child));
   let cdp = null;
@@ -293,6 +295,13 @@ export async function launchApp({ files = [], env = {}, profile, settings, waitF
       }
       cdp = await connectCdp(port, timeoutMs);
       return app;
+    },
+
+    /** A PNG of the page (what the window shows, without the title bar) written to `path`. */
+    async screenshot(path) {
+      const r = await cdp.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+      writeFileSync(path, Buffer.from(r.data, "base64"));
+      return path;
     },
 
     /** Evaluates an expression in the page (promises are awaited). */
@@ -429,7 +438,7 @@ export async function launchApp({ files = [], env = {}, profile, settings, waitF
 
     /** Starts another instance with the same profile (single-instance handover). */
     launchSecond(files = []) {
-      const second = spawn(EXE, files, { env: fullEnv, stdio: "ignore" });
+      const second = spawn(exe, files, { env: fullEnv, stdio: "ignore" });
       running.add(second);
       second.on("exit", () => running.delete(second));
       const exited = new Promise((resolve) => second.on("exit", (code) => resolve(code)));

@@ -5,7 +5,9 @@
 #[cfg(windows)]
 pub fn install(window: &tauri::WebviewWindow) {
     use crate::logging;
-    let _ = window.with_webview(|wv| unsafe {
+    use tauri::Manager;
+    let app = window.app_handle().clone();
+    let _ = window.with_webview(move |wv| unsafe {
         use webview2_com::Microsoft::Web::WebView2::Win32::*;
         use webview2_com::ProcessFailedEventHandler;
         let Ok(core) = wv.controller().CoreWebView2() else {
@@ -13,7 +15,7 @@ pub fn install(window: &tauri::WebviewWindow) {
             return;
         };
         let handler = ProcessFailedEventHandler::create(Box::new(
-            |sender: Option<ICoreWebView2>, args: Option<ICoreWebView2ProcessFailedEventArgs>| -> windows_core::Result<()> {
+            move |sender: Option<ICoreWebView2>, args: Option<ICoreWebView2ProcessFailedEventArgs>| -> windows_core::Result<()> {
                 let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
                 if let Some(a) = &args {
                     let _ = a.ProcessFailedKind(&mut kind);
@@ -23,6 +25,7 @@ pub fn install(window: &tauri::WebviewWindow) {
                     || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE
                 {
                     if let Some(s) = sender {
+                        crate::page_loading(&app);
                         logging::info("recovery: reloading the page after a renderer failure");
                         let _ = s.Reload();
                     }

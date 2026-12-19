@@ -1,62 +1,216 @@
 # MdTiger
 
-A fast Markdown viewer and editor for Windows, built with [Tauri 2](https://tauri.app)
-and a small TypeScript front end (CodeMirror 6). It starts quickly, renders
-Markdown with selectable and copyable code blocks, an outline sidebar and
-Mermaid diagrams, and works fully offline.
+A fast Markdown viewer and editor for Windows. It opens in well under a second, renders Markdown
+(tables, Mermaid diagrams, task lists, images) and lets you **select and copy code blocks as plain text**
+with their original whitespace. It works fully offline and never phones home.
 
-> **Status:** early development. Step S01 (project foundation) is in place;
-> opening and editing files arrive in the following steps. See
-> [Planning/IMPLEMENTATION_PLAN.md](Planning/IMPLEMENTATION_PLAN.md).
+![MdTiger, light theme](docs/images/mdtiger-light.png)
 
-## Build and run
+![MdTiger, dark theme](docs/images/mdtiger-dark.png)
 
-Requirements: Windows 10/11 x64 with WebView2 (preinstalled on Windows 11),
-[Node.js](https://nodejs.org) LTS and the [Rust](https://rustup.rs) stable toolchain.
+## Features
+
+- **Three modes per tab:** Rendered, Source and Split (with synchronised scrolling).
+- **Code blocks** with syntax highlighting, a language label, and selection and copy that paste cleanly into
+  Word, Outlook and Teams.
+- **Mermaid diagrams**, GFM tables, task lists (click a checkbox to toggle it), images, front matter.
+- **Outline sidebar** with heading folding; **find and replace** in Source, **find** in the Rendered view.
+- **Formatting toolbar** and table tools for lightly editing the source.
+- **Light, dark or follow Windows**, a width switch (fixed, wide tables, full) and your own CSS styles
+  ([custom styles](docs/custom-styles.md)).
+- **Tabs, drafts and session restore**; files changed outside MdTiger are noticed; it survives sleep,
+  hibernate and a crashed renderer without error dialogs.
+- **Print and export to PDF**, link history (Alt+Left / Alt+Right), a command palette, rebindable shortcuts.
+- Per-user install, no admin rights; a portable build; `.md` and `.markdown` file association.
+
+## Install
+
+Download the latest release from the [Releases page](https://github.com/laszloban/MdTiger/releases).
+
+**Installer** (`MdTiger_<version>_x64-setup.exe`): per-user, no admin rights needed. It installs to
+`%LOCALAPPDATA%\Programs\MdTiger`, adds a Start menu entry, and registers MdTiger for `.md` and `.markdown`
+files (with a tiger document icon). Running it again over an existing install upgrades it and keeps your
+settings. The uninstaller keeps your settings, styles and logs unless you tick *Also remove settings*.
+For scripts: `/S` installs silently; `/S /DESKTOP` also makes a desktop shortcut; the uninstaller takes `/S` and
+`/DELETEAPPDATA`.
+
+**Portable** (`MdTiger_<version>_x64-portable.zip`): unzip anywhere and run `mdtiger.exe`. The `portable.flag`
+file next to the exe keeps settings, styles, drafts and logs in the `data\` folder next to it; nothing is written
+to `%APPDATA%` or `%LOCALAPPDATA%`.
+
+**winget:** `winget install MdTiger.MdTiger` (once the package is accepted; see [winget/](winget/README.md)).
+
+### The download is not signed
+
+MdTiger is not code-signed yet, so Windows SmartScreen may show "Windows protected your PC" the first time you
+run the installer or the exe. Choose **More info**, then **Run anyway**. The SHA-256 checksums are on the
+release page (`SHA256SUMS.txt`) if you want to verify the file:
 
 ```powershell
-npm install
-
-npm run tauri dev          # run the app with hot reload
-npm run dev                # front end only, in a normal browser (http://localhost:5178)
-
-npm run build              # typecheck + production front end (dist/)
-npx tauri build --no-bundle   # release exe: src-tauri/target/release/mdtiger.exe
+Get-FileHash .\MdTiger_1.0.0_x64-setup.exe -Algorithm SHA256
 ```
 
-## Tests
+### WebView2
 
-```powershell
-npm run typecheck          # TypeScript
-npm test                   # unit tests (Vitest)
-cargo test --manifest-path src-tauri/Cargo.toml   # shell unit tests
-npm run e2e                # end-to-end tests against the release exe
-npm run check              # everything above plus the release build
-npm run check:ci           # as check, without the end-to-end tests (what CI runs)
-```
+MdTiger needs the Microsoft Edge WebView2 Runtime. Windows 11 and current Windows 10 have it. The installer
+downloads it if it is missing (this needs a network connection once). To install it offline, get the *Evergreen
+Standalone Installer* from Microsoft's WebView2 page and run it before MdTiger.
 
-The end-to-end tests start the real exe with a throw-away profile folder
-(`MDTIGER_PROFILE_DIR`), so they never touch your settings or logs. MdTiger is a
-single-instance app: close any running MdTiger before running them.
+## Make it the default Markdown app
 
-`tools/measure-startup.ps1` measures startup time.
+Windows does not allow an app to make itself the default. After installing, MdTiger offers it with a banner
+(*Make default...*), which opens Windows' *Default apps* page: pick MdTiger for `.md` (and `.markdown`). Or in
+Explorer: right-click a `.md` file, *Open with*, *Choose another app*, MdTiger, *Always*. MdTiger remembers
+that you declined ("Don't ask again") in its settings.
+
+## Keyboard shortcuts
+
+Every command can be rebound in Settings; the command palette (`Ctrl+Shift+P`) lists all of them. These are the
+defaults. There are no Ctrl+Alt shortcuts (that is AltGr on many layouts).
+
+<!-- shortcuts:start (generated by tools/shortcuts-md.mjs) -->
+
+**Files and tabs**
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+N` | New |
+| `Ctrl+O` | Open… |
+| `Ctrl+S` | Save |
+| `Ctrl+Shift+S` | Save as… |
+| `Ctrl+P` | Print… |
+| `Ctrl+W` or `Ctrl+F4` | Close tab |
+| `Ctrl+Tab` or `Ctrl+PageDown` | Next tab |
+| `Ctrl+Shift+Tab` or `Ctrl+PageUp` | Previous tab |
+
+**Editing**
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+G` | Go to line |
+
+**Formatting**
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+B` | Bold |
+| `Ctrl+I` | Italic |
+| `Ctrl+Shift+X` | Strikethrough |
+| `Ctrl+Shift+C` | Inline code |
+| `Ctrl+Shift+K` | Code block |
+| `Ctrl+K` | Link |
+| `Alt+0` | Paragraph |
+| `Alt+1` | Heading 1 |
+| `Alt+2` | Heading 2 |
+| `Alt+3` | Heading 3 |
+| `Alt+4` | Heading 4 |
+| `Alt+5` | Heading 5 |
+| `Alt+6` | Heading 6 |
+| `Ctrl+Shift+8` | Bulleted list |
+| `Ctrl+Shift+7` | Numbered list |
+| `Ctrl+Shift+9` | Task list |
+| `Ctrl+Enter` | Toggle task |
+| `Ctrl+Shift+Q` | Quote |
+
+**Find**
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+F` | Find |
+| `Ctrl+H` | Replace |
+| `F3` | Find next |
+| `Shift+F3` | Find previous |
+
+**View**
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+1` | Rendered view |
+| `Ctrl+2` | Source view |
+| `Ctrl+3` | Split view |
+| `Ctrl+E` | Toggle Rendered / Source |
+
+**Navigation**
+
+| Shortcut | Action |
+|---|---|
+| `Alt+Left` | Back |
+| `Alt+Right` | Forward |
+
+**Outline**
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+Shift+O` | Show or hide the outline |
+
+**Other**
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+Shift+P` or `F1` | Command palette |
+| `Ctrl+,` | Settings |
+
+<!-- shortcuts:end -->
+
+## Custom styles
+
+The rendered view is styled by CSS files you can add. See [docs/custom-styles.md](docs/custom-styles.md).
 
 ## Data locations
 
-| What | Where |
-|---|---|
-| Settings | `%APPDATA%\MdTiger\settings.json` |
-| Log | `%LOCALAPPDATA%\MdTiger\logs\mdtiger.log` |
-| WebView data | `%LOCALAPPDATA%\MdTiger\webview\` |
+| What | Installed | Portable |
+|---|---|---|
+| Settings and styles | `%APPDATA%\MdTiger\` | `data\` next to the exe |
+| Log | `%LOCALAPPDATA%\MdTiger\logs\mdtiger.log` | `data\logs\` |
+| Drafts and WebView data | `%LOCALAPPDATA%\MdTiger\` | `data\` |
 
-Setting the environment variable `MDTIGER_PROFILE_DIR` moves all three under
-one folder.
+Setting the environment variable `MDTIGER_PROFILE_DIR` moves everything under one folder (the tests use this).
+
+## Build from source
+
+Requirements: Windows 10/11 x64, [Node.js](https://nodejs.org) LTS, the [Rust](https://rustup.rs) stable
+toolchain with the MSVC build tools (the Visual Studio "Desktop development with C++" workload), and WebView2.
+
+```powershell
+npm ci
+
+npm run tauri dev                 # run the app with hot reload
+npm run dev                       # front end only, in a normal browser (http://localhost:5178)
+
+npx tauri build --no-bundle       # release exe: src-tauri/target/release/mdtiger.exe
+npx tauri build --bundles nsis    # installer: src-tauri/target/release/bundle/nsis/
+```
+
+### Tests
+
+```powershell
+npm run typecheck                 # TypeScript
+npm test                          # unit tests (Vitest)
+cargo test --manifest-path src-tauri/Cargo.toml   # shell unit tests
+npm run e2e                       # end-to-end tests against the release exe (close MdTiger first)
+npm run perf                      # startup and large-document measurements
+npm run check                     # everything above plus the release build
+npm run check:ci                  # as check, without the end-to-end tests (what CI runs)
+```
+
+The end-to-end tests drive the real exe through the WebView2 debugging port with a throw-away profile folder, so
+they never touch your settings. MdTiger is a single-instance app: close any running MdTiger first, and do not
+use the machine during the run (they need window focus).
+
+`MDTIGER_INSTALL_TEST=1 node --test tests/e2e/s12-install.test.mjs` also installs and uninstalls the real installer
+in your user profile; it refuses to run if MdTiger is installed or `%APPDATA%\MdTiger` exists.
+
+### Releasing
+
+`pwsh tools/release.ps1` runs every check, builds the installer, the portable zip and the checksums into
+`release\<version>\` and publishes nothing. Pushing a `v*` tag makes the release workflow create a draft GitHub
+release. See [docs/release.md](docs/release.md) for the whole procedure and for changing the version
+(`node tools/set-version.mjs 1.1.0`).
 
 ## Documentation
 
-Requirements, technology decision and the step-by-step implementation plan are
-in [Planning/](Planning/). The `spike/` folder holds the frozen technology
-spike (reference only).
+Requirements, the technology decision and the step-by-step implementation plan are in [Planning/](Planning/).
+The `spike/` folder holds the frozen technology spike (reference only).
 
 ## Licence
 
