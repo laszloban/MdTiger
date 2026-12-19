@@ -121,9 +121,15 @@ jobs:
           path: release
           merge-multiple: true
 
+      # An artifact with files from several folders (Linux: deb/, appimage/) keeps those folders: flatten them.
       - name: Checksums
         working-directory: release
-        run: sha256sum -b * | tee SHA256SUMS.txt
+        run: |
+          set -o pipefail
+          find . -mindepth 2 -type f -exec mv -t . {} +
+          find . -mindepth 1 -type d -empty -delete
+          ls -l
+          sha256sum -b * | tee SHA256SUMS.txt
 
       - name: Create the GitHub release
         env:
