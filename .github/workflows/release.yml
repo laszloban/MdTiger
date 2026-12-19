@@ -1,8 +1,11 @@
 name: Release
 
-# A tag like v1.0.0 builds the installer and the portable zip and creates a DRAFT GitHub release with both files and
+# A tag like v1.0.0 builds MdTiger for Windows, macOS and Linux and creates a DRAFT GitHub release with every file and
 # their checksums. Nothing is published: the owner reviews the draft and publishes it by hand.
 # A tag like v1.0.0-rc.1 builds the same files for version 1.0.0 and publishes them as a PRERELEASE for testing.
+#
+# Windows is the main platform (installer + portable zip). macOS (universal .dmg) and Linux (.deb, .AppImage) are
+# build-only: no end-to-end suites run on them, and a few Windows-only features are missing there (see README).
 
 on:
   push:
@@ -12,7 +15,7 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,22 +50,100 @@ jobs:
       # Packaging below takes whatever is at those paths, so nothing else has to change. If the installer is signed
       # after `tauri build`, the uninstaller inside it stays unsigned unless `bundle.windows.signCommand` is used.
 
-      - name: Package the installer, the portable zip and the checksums
+      - name: Package the installer and the portable zip
         shell: pwsh
         run: tools/package.ps1 -OutDir release
 
-      - name: Draft the GitHub release
-        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            release/*.exe
+            release/*.zip
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      # One .dmg for Apple silicon and Intel Macs. Ad-hoc signed (bundle.macOS.signingIdentity "-"), not notarized.
+      - name: Build the app and the disk image
+        run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries for Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Build the .deb and the AppImage
+        run: npx tauri build --bundles deb,appimage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+
+  publish:
+    needs: [windows, macos, linux]
+    # Windows must build; a failed macOS or Linux build leaves its files out instead of stopping the release.
+    if: ${{ !cancelled() && needs.windows.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: release
+        run: sha256sum -b * | tee SHA256SUMS.txt
+
+      - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
         run: |
-          $tag = '${{ github.ref_name }}'
-          $notes = "MdTiger $tag`n`nThe installer and the portable zip are not code-signed: on first run Windows SmartScreen may warn, choose More info, then Run anyway. SHA-256 checksums are in SHA256SUMS.txt.`n`nSee CHANGELOG.md for what changed."
-          $files = Get-ChildItem release -File | ForEach-Object { $_.FullName }
-          if ($tag.Contains('-')) {
+          notes="MdTiger $TAG
+
+          Windows: the installer (setup.exe) or the portable zip. macOS: the universal .dmg. Linux: the .deb or the .AppImage.
+
+          Nothing is code-signed. Windows SmartScreen may warn on first run: choose More info, then Run anyway. On macOS, open the app once with right-click > Open (or System Settings > Privacy & Security > Open Anyway). SHA-256 checksums are in SHA256SUMS.txt.
+
+          See CHANGELOG.md for what changed."
+          if [[ "$TAG" == *-* ]]; then
             # A test build: published at once as a prerelease, so it can be downloaded and tried; never "Latest".
-            $notes = "Test build of MdTiger $tag for manual acceptance. Not the final release.`n`n$notes"
-            gh release create $tag --prerelease --title "MdTiger $tag" --notes $notes $files
-          } else {
-            gh release create $tag --draft --title "MdTiger $tag" --notes $notes $files
-          }
+            gh release create "$TAG" --prerelease --title "MdTiger $TAG" \
+              --notes "Test build of MdTiger $TAG for manual acceptance. Not the final release.
+
+          $notes" release/*
+          else
+            gh release create "$TAG" --draft --title "MdTiger $TAG" --notes "$notes" release/*
+          fi
