@@ -264,8 +264,9 @@ session needs to know:
   5 kB. The compartment is now passed in as a parameter. The entry chunk's
   size depends on rolldown's grouping as much as on the code, so measure with
   `tools/check-bundle.mjs` and attribute it with source maps before guessing.
-  Measured: entry 490,118 bytes (+4,991 over the S13 baseline of 485,127),
-  startup JavaScript 851,401 bytes.
+  Measured: startup JavaScript 851,401 bytes, +4,817 over the phase-2
+  baseline of 846,584 (the rule in `tools/check-bundle.mjs` since S13-01 was
+  decided); the entry chunk is 490,118 bytes.
 - **Tests run here (macOS):** `npm run typecheck` clean; Vitest 529 of 529
   after the S13 merge (44 files); `cargo test` 53 of 53; `vite build` and
   `tools/check-bundle.mjs` pass. The end-to-end suites, the new one included, run only
