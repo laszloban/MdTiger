@@ -12,6 +12,7 @@
 - Export to a self-contained HTML file; line numbers for code blocks (setting); copy button for inline code.
 - Table structure edits (rows, columns, move, alignment), search across all open tabs, autosave and spell checking (both off by default).
 - macOS (universal) and Linux (deb, AppImage) builds.
+- Each release is submitted to winget (`winget install MdTiger.MdTiger`).
 
 ### Changed
 

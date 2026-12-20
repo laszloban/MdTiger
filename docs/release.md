@@ -1,7 +1,7 @@
 # Releasing MdTiger
 
-Releases ship unsigned (code signing is planned, see below). Nothing here publishes by itself: the owner tags,
-publishes the draft release and submits winget.
+Releases ship unsigned (code signing is planned, see below). The owner tags and publishes the draft release;
+publishing it starts the winget submission.
 
 ## One version
 
@@ -22,7 +22,8 @@ unit test) fails if they differ. The About box, the exe's file properties and th
    `windows-latest` and creates a **draft** release. Compare its `SHA256SUMS.txt` with the local one only if you
    need the two builds to be bit-identical: they are not (timestamps), so winget must use the workflow's hash.
 5. Review and publish the draft on GitHub.
-6. winget: `winget/README.md`.
+6. winget: publishing the release starts the *winget* workflow, which submits the new version to
+   `microsoft/winget-pkgs` (needs the `WINGET_TOKEN` secret; `winget/README.md`). Follow its pull request there.
 
 ## Files
 
