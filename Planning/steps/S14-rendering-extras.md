@@ -231,9 +231,9 @@ Done 2026-12-20 on branch `claude/s14-rendering-extras-35edb1`, PR into
   - the old regex `plainHeadingText` was removed (its tests now go through
     the tree).
   Measured with `npx vite build` and `node tools/check-bundle.mjs`:
-  `phase-2` alone 485,127 bytes (the new baseline after S13), `phase-2` + S14
-  486,935 bytes: S14 adds 1,808 bytes, within its 5 kB share of the 20 kB
-  that S14 to S17 share (`check-bundle.mjs`, commit `bd558c6`).
+  total startup JS (entry plus preloaded chunks, the measure
+  `check-bundle.mjs` uses since `phase-2` commit `b4e0ed8`) is 848,392 bytes,
+  +1,808 over the S13 baseline of 846,584 (limit +20,000 for S14 to S17).
 - **Tests on this machine (macOS):** `npm run typecheck` clean; `npm test`
   521 passed after merging `phase-2` (445 before S13 and S14); `cargo test` 57 passed. The e2e suite was written
   but **not run** (Windows only).
