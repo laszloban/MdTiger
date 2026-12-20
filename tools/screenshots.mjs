@@ -1,19 +1,20 @@
-// Takes the README screenshots from the release exe: the showcase document in the light and dark theme.
+// Takes the README screenshots from the release exe: docs/sample.md in the light and dark theme.
 //
 //   node tools/screenshots.mjs        writes docs/images/mdtiger-light.png and mdtiger-dark.png
 //
-// Build first: npx tauri build --no-bundle. The window must not be covered (the page is captured through the
-// debugging port, but the layout depends on the window size), and no other MdTiger may be running.
+// Windows only: the page is captured through the WebView2 debugging port. Build first: npx tauri build --no-bundle.
+// The window must not be covered (the layout depends on the window size), and no other MdTiger may be running.
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, fixture, launchApp, sleep } from "../tests/e2e/lib/app.mjs";
+import { ROOT, launchApp, sleep } from "../tests/e2e/lib/app.mjs";
 
 const out = join(ROOT, "docs", "images");
+const sample = join(ROOT, "docs", "sample.md");
 mkdirSync(out, { recursive: true });
 
 for (const theme of ["light", "dark"]) {
-  const app = await launchApp({ files: [fixture("showcase.md")], settings: { theme, "defaultApp.ask": false } });
+  const app = await launchApp({ files: [sample], settings: { theme, "defaultApp.ask": false } });
   try {
     await app.waitFor(`document.documentElement.dataset.theme === '${theme}'`);
     await app.waitFor(`document.querySelectorAll('#tabs .tab').length === 1`);
