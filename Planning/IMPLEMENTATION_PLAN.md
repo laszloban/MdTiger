@@ -35,6 +35,7 @@ checked it; then it is committed and pushed.
 | [S16](steps/S16-html-export-and-code.md) | HTML export and code-block extras | Done, awaiting verification | | 10 (S16-01 to S16-10) |
 | [S17](steps/S17-editing-extras.md) | Editing extras: table structure, search all tabs, autosave, spelling | Done, awaiting verification | | 8 (S17-01 to S17-08) |
 | [S18](steps/S18-live-preview.md) | Live preview | Done, awaiting verification | | 8 (S18-01 to S18-08) |
+| S19 | winget submission | Done, awaiting verification | | 2 (S19-01, S19-02, in §9) |
 
 Status values: *Not started* → *In progress* → *Done, awaiting verification*
 → *Verified*. Only the user sets *Verified*.
@@ -233,7 +234,15 @@ are not started. Step documents are written when a step starts.
 | S16 HTML export and code extras | FR-EXPORT-02, FR-CODE-06, FR-CODE-07 | The HTML export embeds styles, images, diagrams and math. |
 | S17 Editing extras | FR-TABLE-04, FR-SEARCH-02, FR-FILE-09, FR-EDIT-09; "Show in folder" selects the file (S11-02) | |
 | S18 Live preview | FR-EDIT-04 | Uses the room NFR-09 kept. |
+| S19 winget submission (added 2026-12-20) | NFR-05 | `.github/workflows/winget.yml` submits each published release to `microsoft/winget-pkgs` with wingetcreate; needs the `WINGET_TOKEN` secret (`winget/README.md`). Homebrew was considered and dropped (2026-12-20): the official cask repository takes only signed and notarized apps. |
 
 NFR-07 (Linux and macOS) was met by the 1.0 release: the release workflow
 builds a universal macOS dmg and a Linux deb and AppImage. The end-to-end
 suites stay Windows-only (they drive WebView2 through its debugging port).
+
+### S19 open issues
+
+| ID | Issue | Proposal |
+|---|---|---|
+| S19-01 | The package identifier `MdTiger.MdTiger` (publisher "MdTiger contributors") is fixed once the first version is accepted in `microsoft/winget-pkgs` (S12-04). | Owner confirms before publishing 1.1.0. |
+| S19-02 | The workflow has not run yet: it needs the `WINGET_TOKEN` secret, and it runs only when a non-prerelease release is published. | First run at the 1.1.0 release; or run it by hand for `v1.0.0` with *submit* unticked to check the manifest artifact. |
