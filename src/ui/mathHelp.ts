@@ -111,7 +111,7 @@ export function mountMathHelp(deps: MathHelpDeps): MathHelp {
     const can = deps.insertTarget() !== null;
     for (const b of Array.from(body.querySelectorAll<HTMLButtonElement>(".math-help-insert"))) {
       b.disabled = !can;
-      b.title = can ? "Insert at the cursor" : "Switch to Source or Split to insert";
+      b.title = can ? "Insert at the cursor" : "Switch to Source, Split or Live to insert";
     }
   };
 
@@ -239,7 +239,7 @@ export function mountMathHelp(deps: MathHelpDeps): MathHelp {
     } else if (btn.classList.contains("math-help-insert")) {
       const view = deps.insertTarget();
       if (!view) {
-        deps.setStatus("Switch to Source or Split to insert");
+        deps.setStatus("Switch to Source, Split or Live to insert");
         return;
       }
       insertEntry(view, entry);

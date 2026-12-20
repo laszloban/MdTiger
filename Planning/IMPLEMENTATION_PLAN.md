@@ -34,7 +34,7 @@ checked it; then it is committed and pushed.
 | [S15](steps/S15-clipboard.md) | Clipboard: rich text in and out, pasted images | Done, awaiting verification | | 12 (S15-01 to S15-12) |
 | [S16](steps/S16-html-export-and-code.md) | HTML export and code-block extras | Done, awaiting verification | | 10 (S16-01 to S16-10) |
 | [S17](steps/S17-editing-extras.md) | Editing extras: table structure, search all tabs, autosave, spelling | Done, awaiting verification | | 8 (S17-01 to S17-08) |
-| S18 | Live preview | Not started | | |
+| [S18](steps/S18-live-preview.md) | Live preview | Done, awaiting verification | | 8 (S18-01 to S18-08) |
 
 Status values: *Not started* → *In progress* → *Done, awaiting verification*
 → *Verified*. Only the user sets *Verified*.

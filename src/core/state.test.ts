@@ -8,7 +8,7 @@ describe("app state", () => {
         recent: ["C:\\a.md", 3, "c:\\A.md", "C:\\b.md"],
         lastMode: "split",
         recentCommands: ["format.bold", 7],
-        session: { tabs: [{ path: "C:\\a.md", id: "t1", mode: "source" }, { path: null, id: "t2" }, { path: "C:\\b.md", id: "t3", mode: "weird" }], active: "t3" },
+        session: { tabs: [{ path: "C:\\a.md", id: "t1", mode: "source" }, { path: null, id: "t2" }, { path: "C:\\b.md", id: "t3", mode: "weird" }, { path: "C:\\c.md", id: "t4", mode: "live" }], active: "t3" },
       }),
       stateWrite: vi.fn(async () => {}),
     };
@@ -22,6 +22,7 @@ describe("app state", () => {
       tabs: [
         { path: "C:\\a.md", id: "t1", mode: "source", fold: undefined },
         { path: "C:\\b.md", id: "t3", mode: undefined, fold: undefined },
+        { path: "C:\\c.md", id: "t4", mode: "live", fold: undefined },
       ],
       active: "t3",
     });

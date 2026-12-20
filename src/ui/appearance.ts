@@ -64,7 +64,7 @@ export function overrideRules(settings: Pick<SettingsStore, "get">, style: strin
     rules.push(`.rendered { font-size: calc(${size}px * ${zoom / 100} * ${scale}) !important; }`);
   }
   const width = settings.get("content.width");
-  if (settings.get("content.widthMode") === "full") rules.push(`.rendered-doc { max-width: none !important; }`);
+  if (settings.get("content.widthMode") === "full") rules.push(`.rendered-doc, .cm-editor.lp-on .cm-content { max-width: none !important; }`);
   else if (width !== DEFAULTS["content.width"] || zoom !== DEFAULTS.zoom) rules.push(`.rendered-doc { max-width: calc(${width}px * ${zoom / 100}) !important; }`);
   return rules;
 }

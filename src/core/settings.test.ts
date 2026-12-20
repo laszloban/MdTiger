@@ -215,6 +215,14 @@ describe("S09 settings", () => {
     expect(s.get("defaultMode")).toBe("last");
   });
 
+  it("accepts Live as the default mode (S18); a new empty document opens in Live then", async () => {
+    const { host } = fakeHost({ defaultMode: "live" });
+    const s = new SettingsStore(host);
+    await s.load();
+    expect(s.get("defaultMode")).toBe("live");
+    expect(modeForNewDoc("live")).toBe("live");
+  });
+
   it("a new empty document still opens in Split when the resolved default is Rendered", () => {
     // main.ts resolves "last" to the last used mode before it reaches modeForNewDoc.
     expect(modeForNewDoc("rendered")).toBe("split");

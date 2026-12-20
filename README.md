@@ -10,7 +10,7 @@ with their original whitespace. It works fully offline and never phones home.
 
 ## Features
 
-- **Three modes per tab:** Rendered, Source and Split (with synchronised scrolling).
+- **Four modes per tab:** Rendered, Source, Split (with synchronised scrolling) and Live, which edits the Markdown drawn rendered in place: the line or block under the cursor shows its Markdown.
 - **Code blocks** with syntax highlighting, a language label, and selection and copy that paste cleanly into
   Word, Outlook and Teams.
 - **Mermaid diagrams**, GFM tables, task lists (click a checkbox to toggle it), images, front matter.
@@ -138,6 +138,7 @@ defaults. There are no Ctrl+Alt shortcuts (that is AltGr on many layouts).
 | `Ctrl+1` | Rendered view |
 | `Ctrl+2` | Source view |
 | `Ctrl+3` | Split view |
+| `Ctrl+4` | Live view |
 | `Ctrl+E` | Toggle Rendered / Source |
 
 **Navigation**

@@ -343,6 +343,7 @@ export function mountSettingsPanel(deps: SettingsPanelDeps): SettingsPanel {
           { value: "rendered", label: "Rendered" },
           { value: "source", label: "Source" },
           { value: "split", label: "Split" },
+          { value: "live", label: "Live" },
           { value: "last", label: "The mode used last" },
         ]),
         "A new empty document (Ctrl+N) never opens in Rendered: it opens in Split.",

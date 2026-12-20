@@ -3,12 +3,11 @@
 // (FR-APP-04). The window's own bounds are kept by the shell (window.json).
 
 import type { Host } from "../host/host";
-import type { Mode } from "./doc";
+import { isMode, type Mode } from "./doc";
 import type { Session, SessionTab } from "./drafts";
 import { log } from "./log";
 import { cleanRecent } from "./recent";
 
-const MODES: readonly string[] = ["rendered", "source", "split"];
 
 export const STATE_SAVE_DELAY_MS = 300;
 
@@ -38,7 +37,7 @@ export class AppStateStore {
       log.warn(`state: could not read state.json: ${e}`);
     }
     this.recent = cleanRecent(raw?.recent, maxRecent);
-    this.lastMode = typeof raw?.lastMode === "string" && MODES.includes(raw.lastMode) ? (raw.lastMode as Mode) : null;
+    this.lastMode = isMode(raw?.lastMode) ? raw.lastMode : null;
     this.pdfDir = typeof raw?.pdfDir === "string" && raw.pdfDir ? raw.pdfDir : null;
     this.session = parseSession(raw?.session);
     this.recentCommands = Array.isArray(raw?.recentCommands) ? raw.recentCommands.filter((x): x is string => typeof x === "string").slice(0, 8) : [];
@@ -101,7 +100,7 @@ export function parseSession(value: unknown): Session | null {
     tabs.push({
       path: t.path,
       id: t.id,
-      mode: typeof t.mode === "string" && MODES.includes(t.mode) ? t.mode : undefined,
+      mode: isMode(t.mode) ? t.mode : undefined,
       fold: Array.isArray(t.fold) ? t.fold.filter((k): k is string => typeof k === "string") : undefined,
     });
   }

@@ -110,7 +110,7 @@ describe("S09 settings, palette and integration", () => {
     await app.waitFor(`!!document.getElementById('palette')`);
     const row = await E(app, `(() => { const r = document.querySelector('.palette-item[data-command="format.bold"]'); return { off: r.classList.contains('disabled'), why: r.querySelector('.palette-reason')?.textContent }; })()`);
     assert.equal(row.off, true);
-    assert.match(row.why, /Source or Split/);
+    assert.match(row.why, /Source, Split or Live/);
     await app.key("ArrowDown");
     assert.equal(await E(app, `document.querySelector('.palette-item[aria-selected="true"]').id`), "palette-item-1");
     await app.key("ArrowUp");

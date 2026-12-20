@@ -41,7 +41,7 @@ import { formatShortcut } from "../core/keys";
 /** Why formatting is unavailable right now, or null when it is available. The one place that decides. */
 export function formattingBlocker(hasDoc: boolean, mode: Mode | null): string | null {
   if (!hasDoc) return "Open a document to format it";
-  if (mode === "rendered") return "Switch to Source or Split to edit";
+  if (mode === "rendered") return "Switch to Source, Split or Live to edit";
   return null;
 }
 

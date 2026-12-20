@@ -21,7 +21,7 @@ import { RenderedFindBackend } from "./render/findRendered";
 import { FindRouter, type FindSide } from "./ui/findRouter";
 import { NavHistory, type NavEntry } from "./core/history";
 import { mountPrinting } from "./ui/printing";
-import { setLineNumbers, spellSlot } from "./editor/createEditor";
+import { loadedLiveModule, setLineNumbers, setLivePreview, spellSlot } from "./editor/createEditor";
 import { applyFormat, FORMAT_COMMANDS, type FormatHost, registerFormatCommands } from "./editor/formatCommands";
 import { codeBlocker } from "./editor/formatting";
 import { insertTable } from "./editor/tables";
@@ -58,7 +58,7 @@ import { mountWidthSwitch, WIDTH_INFO } from "./ui/widthSwitch";
 import { stepZoom, zoomKeyAction } from "./ui/zoom";
 import { taskToggleChange } from "./render/tasks";
 import type { Doc } from "./core/doc";
-import type { Mode } from "./core/doc";
+import { showsRendered, type Mode } from "./core/doc";
 import { buildLayout } from "./ui/layout";
 import { createMenu, type MenuItem } from "./ui/menu";
 import { mountTabs } from "./ui/tabs";
@@ -114,7 +114,7 @@ async function main(): Promise<void> {
   };
   /** A jump that takes the reader more than one screen away from where the view is now. */
   const farJump = (doc: Doc, pos: number): boolean => {
-    if (doc.mode === "source") {
+    if (!showsRendered(doc.mode)) {
       const v = doc.view;
       return Math.abs(v.lineBlockAt(Math.min(pos, v.state.doc.length)).top - v.scrollDOM.scrollTop) > v.scrollDOM.clientHeight;
     }
@@ -206,7 +206,7 @@ async function main(): Promise<void> {
     modeChosen: (m) => state.setLastMode(m),
     recentFile: (p) => state.setRecent(addRecent(state.recent, p, settings.get("recent.max"))),
     persistSession: (s) => state.setSession(persistableSession(s)),
-    editorOptions: () => ({ lineNumbers: settings.get("editor.lineNumbers"), livePreview: settings.get("experimental.livePreview") }),
+    editorOptions: () => ({ lineNumbers: settings.get("editor.lineNumbers") }),
     async confirmClose(doc, othersDirty): Promise<CloseChoice> {
       const buttons: { id: CloseChoice; label: string; primary?: boolean }[] = [{ id: "save", label: "Save", primary: true }];
       if (othersDirty > 0) buttons.push({ id: "saveAll", label: "Save all" });
@@ -295,7 +295,7 @@ async function main(): Promise<void> {
     return m === "rendered" ? "rendered" : m === "split" ? focusSide : "source";
   };
   const renderedFind = new RenderedFindBackend({
-    view: () => (ws.active && ws.active.mode !== "source" ? ws.active.rendered : null),
+    view: () => (ws.active && showsRendered(ws.active.mode) ? ws.active.rendered : null),
     reveal: (pos) => void (ws.active && revealPosition(ws.active.view, pos)),
     source: sourceFind,
     showInSplit(from) {
@@ -413,7 +413,7 @@ async function main(): Promise<void> {
   const clip = mountClipboard({
     host,
     editor: () => (ws.active && ws.active.mode !== "rendered" ? ws.active.view : null),
-    rendered: () => (ws.active && ws.active.mode !== "source" ? ws.active.rendered.el : null),
+    rendered: () => (ws.active && showsRendered(ws.active.mode) ? ws.active.rendered.el : null),
     docPath: () => ws.active?.path ?? null,
     hint: (t) => layout.setStatus(t),
   });
@@ -430,7 +430,7 @@ async function main(): Promise<void> {
   /** Runs `change` and keeps the block at the top of the rendered view at the top (the text re-flows). */
   const keepReadingPosition = (change: () => void) => {
     const d = ws.active;
-    const view = d && d.mode !== "source" ? d.rendered : null;
+    const view = d && showsRendered(d.mode) ? d.rendered : null;
     const pos = view ? view.topSourcePos() : 0;
     const anchor = view?.elementAt(pos) ?? null;
     const paneTop = () => view!.el.getBoundingClientRect().top;
@@ -466,6 +466,7 @@ async function main(): Promise<void> {
   appearance.onMissing((name) => layout.setStatus(`Style ${name} not found, using GitHub`));
   theme.onApplied(() => {
     for (const d of ws.docs) d.rich?.rerenderDiagrams(); // FR-MERMAID-04
+    void loadedLiveModule()?.then((m) => m.rerenderLiveDiagrams()); // and in Live (S18)
   });
   // Zoom: Ctrl+Plus / Minus / 0 by typed character (Hungarian layout), numpad keys, Ctrl+wheel.
   const setZoom = (n: number) => {
@@ -675,7 +676,20 @@ async function main(): Promise<void> {
   const modeSwitch = mountModeSwitch(layout.toolbar, (m) => {
     if (ws.active) ws.setMode(ws.active, m);
   });
-  panes = mountPanes(layout, ws, settings, modeSwitch);
+  // Live (S18): the source editor with the live-preview decorations; their module loads with the first tab in Live.
+  panes = mountPanes(layout, ws, settings, modeSwitch, (doc, on) =>
+    void setLivePreview(doc.view, on, () => ({
+      host,
+      docPath: () => doc.path,
+      toggleTask(from) {
+        const change = taskToggleChange(doc.view.state, from, doc.tasks);
+        if (!change) return false;
+        doc.view.dispatch({ changes: change, userEvent: "input.toggle-task" });
+        return true;
+      },
+      followLink: (href) => follow(doc, href),
+    })).catch((e) => log.warn(`live preview: ${e}`)),
+  );
   // Files changed outside MdTiger (FR-FILE-04): the shell's watcher reports them, the rules are in core/external.ts.
   const external = new ExternalChanges({
     host,
@@ -714,6 +728,7 @@ async function main(): Promise<void> {
   commands.register({ id: "view.rendered", label: "Rendered view", shortcut: "Mod-1", enabled: hasDoc, run: setMode("rendered") });
   commands.register({ id: "view.source", label: "Source view", shortcut: "Mod-2", enabled: hasDoc, run: setMode("source") });
   commands.register({ id: "view.split", label: "Split view", shortcut: "Mod-3", enabled: hasDoc, run: setMode("split") });
+  commands.register({ id: "view.live", label: "Live view", shortcut: "Mod-4", enabled: hasDoc, run: setMode("live") });
   commands.register({
     id: "view.toggleSource",
     label: "Toggle Rendered / Source",
