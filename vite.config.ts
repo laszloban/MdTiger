@@ -17,5 +17,7 @@ export default defineConfig(({ command }) => ({
   test: {
     environment: "happy-dom",
     include: ["src/**/*.test.ts", "tools/**/*.test.mjs"],
+    // The HTML export (S16) imports the style sheets as text (`?raw`); Vitest would hand it empty strings otherwise.
+    css: { include: [/src\/styles\/.+\.css/] },
   },
 }));

@@ -31,6 +31,8 @@ export interface Settings {
   "editor.lineNumbers": boolean;
   /** Wrap long lines in code blocks of the rendered view instead of scrolling them (FR-CODE-05). */
   "code.wrap": boolean;
+  /** Line numbers in code blocks of the rendered view (FR-CODE-06, S16). */
+  "code.lineNumbers": boolean;
   /** Rendering style: "github", "document", "compact" or "custom:<file name without .css>" (FR-STYLE-03/04). */
   style: string;
   /** Body font family of the rendered view; empty means the default. */
@@ -75,6 +77,7 @@ export const DEFAULTS: Readonly<Settings> = {
   "split.ratio": 0.5,
   "editor.lineNumbers": false,
   "code.wrap": false,
+  "code.lineNumbers": false,
   style: "github",
   "font.body": "Segoe UI",
   "font.mono": "Cascadia Mono, Consolas",

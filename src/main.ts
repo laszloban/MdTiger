@@ -267,6 +267,7 @@ async function main(): Promise<void> {
   // ---- one diagram: zoom view and SVG / PNG export (S14)
   setDiagramDeps({ host, ws, layout, overrides });
   commands.register({ id: "file.exportPdf", label: "Export to PDF…", enabled: hasDoc, run: () => printing.exportPdf() });
+  commands.register({ id: "file.exportHtml", label: "Export to HTML…", enabled: hasDoc, run: () => printing.exportHtml() });
   // Shows the saved file of the active tab in the file manager, selected (S17, S11-02).
   commands.register({
     id: "file.showInFolder",
@@ -594,6 +595,7 @@ async function main(): Promise<void> {
     { command: "file.saveAs" },
     { command: "file.print", separator: true },
     { command: "file.exportPdf" },
+    { command: "file.exportHtml" },
     { command: "file.showInFolder" },
     { command: "tab.close", separator: true },
     { command: "tab.closeOthers" },
@@ -700,9 +702,12 @@ async function main(): Promise<void> {
   commands.register({ id: "unfold.section", label: "Unfold section", enabled: hasDoc, run: () => void (ws.active && unfoldSectionAt(ws.active.view, foldPos(ws.active))) });
   commands.register({ id: "fold.all", label: "Fold all sections", enabled: hasDoc, run: () => void (ws.active && foldAllSections(ws.active.view)) });
   commands.register({ id: "unfold.all", label: "Unfold all sections", enabled: hasDoc, run: () => void (ws.active && unfoldAllSections(ws.active.view)) });
-  const applyWrap = () => document.documentElement.classList.toggle("code-wrap", settings.get("code.wrap"));
-  applyWrap();
-  settings.onChange("code.wrap", applyWrap);
+  // Code blocks: wrap (FR-CODE-05) and line numbers (FR-CODE-06, S16) are the classes code-wrap and code-lineNumbers on <html>.
+  for (const k of ["code.wrap", "code.lineNumbers"] as const) {
+    const apply = () => document.documentElement.classList.toggle(k.replace(".", "-"), settings.get(k));
+    apply();
+    settings.onChange(k, apply);
+  }
   const setMode = (m: Mode) => () => {
     if (ws.active) ws.setMode(ws.active, m);
   };
