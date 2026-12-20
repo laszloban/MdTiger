@@ -219,8 +219,8 @@ Done 2026-12-20 on branch `claude/s14-rendering-extras-35edb1`, PR into
   `textContent`. Reference links whose label is not defined show their label
   text without brackets (the rendered view shows the brackets), as before.
   `plainHeadingText` is kept but no longer used by the outline.
-- **Entry chunk (after merging S13, 2026-12-20).** S13 added the rule that
-  the entry chunk may grow at most 5 kB over S12. The first S14 version added
+- **Entry chunk (after merging S13, 2026-12-20).** S13 added a limit on how much
+  the entry chunk may grow. The first S14 version added
   12.4 kB. It was cut to 1.8 kB by moving things out of the entry chunk:
   - the zoom view and export (`diagramViewer.ts`, `diagramExport.ts`) and
     the Mermaid token mapping (`diagramTheme.ts`) are loaded with `import()`;
@@ -231,8 +231,9 @@ Done 2026-12-20 on branch `claude/s14-rendering-extras-35edb1`, PR into
   - the old regex `plainHeadingText` was removed (its tests now go through
     the tree).
   Measured with `npx vite build` and `node tools/check-bundle.mjs`:
-  `phase-2` alone 485,127 bytes, `phase-2` + S14 486,935 bytes, against a
-  limit of 485,629 (see S14-06).
+  `phase-2` alone 485,127 bytes (the new baseline after S13), `phase-2` + S14
+  486,935 bytes: S14 adds 1,808 bytes, within its 5 kB share of the 20 kB
+  that S14 to S17 share (`check-bundle.mjs`, commit `bd558c6`).
 - **Tests on this machine (macOS):** `npm run typecheck` clean; `npm test`
   521 passed after merging `phase-2` (445 before S13 and S14); `cargo test` 57 passed. The e2e suite was written
   but **not run** (Windows only).
@@ -252,5 +253,4 @@ Done 2026-12-20 on branch `claude/s14-rendering-extras-35edb1`, PR into
 | S14-02 | Alerts are recognised inside lists and nested quotes too; GitHub only renders them at the top level. | Accept: lenient is more useful; nothing breaks for GitHub documents. |
 | S14-03 | The zoom view is a snapshot: an edit to the diagram while the view is open is not shown until it is opened again. | Accept (the view holds the app's commands, as the palette does, so editing while it is open is unusual). |
 | S14-04 | Export names the file after the diagram's position among the rendered diagrams; in a very large document whose end is not rendered yet the number is still right (earlier diagrams are always rendered first). | None; for the record. |
-| S14-06 | With S13 merged, `phase-2` alone is 4,498 bytes over the S12 entry baseline, which leaves 502 bytes. S14 needs 1,808 bytes in the entry chunk (alert detection, the tree-based outline text, the Zoom button and its lazy loaders, two host methods), so `check-bundle.mjs` fails on the combined branch. | Coordinator's decision: raise `ENTRY_BASELINE_BYTES` by S14's share with a note, or say which S14 feature should leave the entry chunk. |
 | S14-05 | The SVG export embeds the app's body font by name (`Segoe UI` / system fonts). On a machine without that font the text uses a fallback and may be wider than its box. | Accept; converting text to paths is out of scope. |
