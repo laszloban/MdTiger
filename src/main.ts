@@ -45,6 +45,9 @@ import { RichContent } from "./render/rich";
 import { mermaidLoaded, setMermaidThemeSource } from "./render/mermaid";
 import { ArrowLeft, ArrowRight, createElement as lucideElement, Monitor, Moon, SlidersHorizontal, Sun, type IconNode } from "lucide";
 import { mountAbout } from "./ui/about";
+import type { MathHelp } from "./ui/mathHelp";
+import { setMathCompletionHooks } from "./editor/mathCompletion";
+import { copyPlain } from "./render/code";
 import { mountAppearance } from "./ui/appearance";
 import { editActions, mountContextMenu } from "./ui/contextMenu";
 import { mountDefaultAppPrompt, DEFAULT_APP_DELAY_MS } from "./ui/defaultAppBanner";
@@ -432,6 +435,21 @@ async function main(): Promise<void> {
 
   // ---- palette, settings panel, About, default-app prompt (S09)
   const about = mountAbout({ host, openUrl: (u) => opener.openUrl(u), openPath: (p) => opener.openPath(p) });
+  // ---- TeX math help (S13, FR-MD-09); the math autocomplete opens it from its last row. Both, and MathJax, load lazily.
+  const typesetMath = (tex: string, display: boolean) => import("./render/math").then((m) => m.typeset(tex, display));
+  let mathHelp: Promise<MathHelp> | null = null;
+  const mathHelpPanel = () =>
+    (mathHelp ??= import("./ui/mathHelp").then((m) =>
+      m.mountMathHelp({
+        parent: layout.root.querySelector<HTMLElement>("#main")!,
+        insertTarget: () => (ws.active && ws.active.mode !== "rendered" ? ws.active.view : null),
+        typeset: typesetMath,
+        copy: copyPlain,
+        setStatus: (t) => layout.setStatus(t),
+      }),
+    ));
+  setMathCompletionHooks({ typeset: typesetMath, openHelp: (q) => void mathHelpPanel().then((h) => h.open(q)) });
+  commands.register({ id: "help.math", label: "TeX math help", run: async () => (await mathHelpPanel()).toggle() });
   const palette = mountPalette({ registry: commands, recent: () => state.recentCommands, remember: (ids) => state.setRecentCommands(ids) });
   const defaultApp = mountDefaultAppPrompt({ host, settings, layout });
   const settingsPanel = mountSettingsPanel({
@@ -520,6 +538,7 @@ async function main(): Promise<void> {
     ...viewItems(),
     { command: "settings.open", separator: true },
     { command: "palette.open" },
+    { command: "help.math" },
     { command: "app.about" },
   ], { id: "app-menu", label: "Menu", beforeOpen: refreshStyles });
 

@@ -6,6 +6,10 @@
 import type { Host } from "../host/host";
 import { addChrome, blockCode, copyPlain, flashCopied, Highlighter, onCopyEvent, selectRenderedDocument } from "./code";
 import { ImageLoader } from "./images";
+import type { MathRenderer } from "./math";
+
+/** The renderer's math elements (math.ts, which is loaded with the first of them). */
+const MATH_SELECTOR = ".math-inline, .math-display";
 import { addMermaidChrome, MermaidRenderer, onMermaidClick } from "./mermaid";
 import type { RenderedView } from "./view";
 
@@ -29,6 +33,10 @@ export class RichContent {
   readonly images: ImageLoader;
   private readonly highlighter: Highlighter;
   private readonly mermaid: MermaidRenderer;
+  /** Loaded with the first formula (math.ts pulls in MathJax only when one is typeset). */
+  private math: Promise<MathRenderer> | null = null;
+  /** The math module once it is there: a copy event must be answered at once. Any formula in the view has loaded it. */
+  private mathModule: typeof import("./math") | null = null;
 
   constructor(
     private readonly view: RenderedView,
@@ -40,7 +48,8 @@ export class RichContent {
     view.onElements = (els) => this.decorate(els);
     const el = view.el;
     el.addEventListener("click", (e) => this.onClick(e));
-    el.addEventListener("copy", (e) => onCopyEvent(e, el));
+    // A selection with formulas copies their TeX (S13); otherwise the code-block rule applies.
+    el.addEventListener("copy", (e) => void (this.mathModule?.onMathCopy(e, el) || onCopyEvent(e, el)));
     el.addEventListener("keydown", (e) => this.onKey(e));
     el.addEventListener("mouseover", (e) => {
       const a = (e.target as Element | null)?.closest?.("a");
@@ -63,6 +72,7 @@ export class RichContent {
     const deadline = Date.now() + 5000;
     while (root.querySelector('.code-block[data-hl="pending"]') && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
     await this.mermaid.prepareForPrint(darkTheme);
+    if (this.math || root.querySelector(MATH_SELECTOR)) await (await this.mathRenderer()).prepareForPrint();
     // The text of a web link is its address: print it once.
     for (const a of Array.from(root.querySelectorAll<HTMLAnchorElement>('a[href^="http"]'))) {
       const same = (a.textContent ?? "").trim() === (a.getAttribute("href") ?? "");
@@ -91,6 +101,15 @@ export class RichContent {
       if (root.matches(SELECTOR)) this.one(root);
       for (const e of Array.from(root.querySelectorAll<HTMLElement>(SELECTOR))) this.one(e);
     }
+    if (roots.some((r) => r.matches(MATH_SELECTOR) || r.querySelector(MATH_SELECTOR))) void this.mathRenderer().then((m) => m.decorate(roots));
+  }
+
+  private mathRenderer(): Promise<MathRenderer> {
+    this.math ??= import("./math").then((m) => {
+      this.mathModule = m;
+      return new m.MathRenderer(this.view.el, (level, msg) => this.d.host.log(level, msg));
+    });
+    return this.math;
   }
 
   private one(e: HTMLElement): void {

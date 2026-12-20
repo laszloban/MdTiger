@@ -11,6 +11,9 @@ export default defineConfig(({ command }) => ({
   publicDir: command === "serve" ? "tests/fixtures" : false,
   build: { target: "es2022", outDir: "dist", emptyOutDir: true },
   server: { port: 5178, strictPort: true },
+  // MathJax's font ranges import the font class by a relative path: pre-bundling would give the dev server a
+  // second copy of it, and \mathbb and friends would fail to load (S13). The build is not affected.
+  optimizeDeps: { exclude: ["@mathjax/src", "@mathjax/mathjax-newcm-font"] },
   test: {
     environment: "happy-dom",
     include: ["src/**/*.test.ts", "tools/**/*.test.mjs"],

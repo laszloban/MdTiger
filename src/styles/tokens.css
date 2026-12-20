@@ -54,6 +54,7 @@
   --tok-type: #0b7285;
   --tok-property: #8a3b12;
   --tok-operator: #1f2328;
+  --tok-math: #6f42c1;
 }
 
 :root[data-theme="dark"] {
@@ -101,6 +102,7 @@
   --tok-type: #5fcfe3;
   --tok-property: #e8a27c;
   --tok-operator: #e3e6ea;
+  --tok-math: #c4a5f5;
 }
 
 /* Print (S11): a document is always printed with the light colours, also in the dark theme. The values are those of the
@@ -150,5 +152,6 @@
     --tok-type: #0b7285;
     --tok-property: #8a3b12;
     --tok-operator: #1f2328;
+    --tok-math: #6f42c1;
   }
 }
