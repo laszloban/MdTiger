@@ -6,9 +6,10 @@ import { createEditorState, DEFAULT_EDITOR_OPTIONS } from "./createEditor";
 import { setSpellcheck } from "./spelling";
 
 function view(text: string, spellcheck: boolean): EditorView {
-  const state = createEditorState(text, "\n", [], { ...DEFAULT_EDITOR_OPTIONS, spellcheck });
+  const state = createEditorState(text, "\n", [], DEFAULT_EDITOR_OPTIONS);
   ensureSyntaxTree(state, state.doc.length, 5000);
   const v = new EditorView({ state, parent: document.body });
+  if (spellcheck) setSpellcheck(v, true);
   return v;
 }
 

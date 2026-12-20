@@ -5,16 +5,7 @@
 import { shortcutTitle } from "./shortcutTitles";
 import { CaseSensitive, ChevronDown, ChevronRight, ChevronUp, createElement, Files, Regex, WholeWord, X } from "lucide";
 import type { FindBackend, FindOptions } from "../editor/find";
-import type { FindAllResult } from "../editor/findAll";
-import { renderFindAll, type FindAllPick } from "./findAll";
-
-/** Search all open tabs (FR-SEARCH-02, S17): the app runs the search and shows a picked match. */
-export interface FindAllHooks {
-  search(options: FindOptions): FindAllResult;
-  activeId(): string | null;
-  /** Shows the match; resolves when the tab switch and the scroll are done. */
-  pick(p: FindAllPick): void | Promise<void>;
-}
+import type { FindAllHooks } from "./findAll";
 
 export interface FindBarContext {
   backend: FindBackend;
@@ -167,57 +158,37 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
   // ---- all open tabs (S17)
   let allOn = false;
   let allTimer: ReturnType<typeof setTimeout> | null = null;
-  const refreshAllNow = () => {
+  // The search and the list load with the first use (S17: not in the startup bundle).
+  const refreshAllNow = async () => {
     if (allTimer) clearTimeout(allTimer);
     allTimer = null;
-    if (!allOn || bar.hidden || !ctx.allTabs) return;
     const hooks = ctx.allTabs;
-    // A row that has the focus keeps it across the refresh (picking a row switches tabs, which refreshes the list).
-    const focused = allList.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
-    const top = allList.scrollTop;
-    renderFindAll(allList, hooks.search(options()), search.value !== "", hooks.activeId(), (p) => {
-      // The tab switch gives its view the focus: the picked row takes it back, so the next one is one Arrow key away.
-      void Promise.resolve(hooks.pick(p)).then(() => focusRow(p.docId, String(p.from)));
-    });
-    allList.scrollTop = top;
-    if (focused) focusRow(focused.dataset.doc, focused.dataset.from);
-  };
-  const focusRow = (doc: string | undefined, from: string | undefined) => {
-    if (bar.hidden || !allOn) return;
-    const row = [...allList.querySelectorAll<HTMLElement>(".find-all-row")].find((b) => b.dataset.doc === doc && b.dataset.from === from);
-    row?.focus({ preventScroll: true });
+    if (!allOn || bar.hidden || !hooks) return;
+    const { refreshFindAll } = await import("./findAll");
+    if (allOn && !bar.hidden) refreshFindAll(allList, search, options(), hooks, () => allOn && !bar.hidden);
   };
   const scheduleAll = () => {
     if (!allOn || allTimer) return;
-    allTimer = setTimeout(refreshAllNow, COUNT_DELAY_MS);
+    allTimer = setTimeout(() => void refreshAllNow(), COUNT_DELAY_MS);
   };
   const setAllTabs = (on: boolean) => {
     allOn = on && !!ctx.allTabs;
     allBtn.setAttribute("aria-pressed", String(allOn));
     allBtn.classList.toggle("active", allOn);
     allList.hidden = !allOn;
-    if (allOn) refreshAllNow();
+    if (allOn) void refreshAllNow();
     else allList.replaceChildren();
   };
   allBtn.addEventListener("click", () => {
     setAllTabs(!allOn);
     search.focus();
   });
-  allList.addEventListener("keydown", (e) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    const rows = [...allList.querySelectorAll<HTMLElement>(".find-all-row")];
-    const i = rows.indexOf(document.activeElement as HTMLElement);
-    if (i < 0) return;
-    e.preventDefault();
-    if (e.key === "ArrowUp" && i === 0) search.focus();
-    else rows[Math.min(rows.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)))].focus();
-  });
 
   const apply = (reveal: boolean) => {
     backend.setQuery(options());
     if (reveal && search.value !== "") backend.reveal();
     refresh();
-    if (allOn) refreshAllNow();
+    if (allOn) void refreshAllNow();
   };
 
   const setReplaceVisible = (visible: boolean) => {
@@ -321,12 +292,6 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
         e.preventDefault();
         search.focus();
         search.select();
-      }
-    } else if (e.key === "ArrowDown" && e.target === search && allOn) {
-      const first = allList.querySelector<HTMLElement>(".find-all-row");
-      if (first) {
-        e.preventDefault();
-        first.focus();
       }
     } else if (e.key === "Enter" && !e.ctrlKey && !e.altKey && !e.metaKey) {
       if (e.target === search) {

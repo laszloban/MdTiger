@@ -12,16 +12,16 @@ import { foldingExtensions } from "./folding";
 import { listShiftTab, listTab } from "./lists";
 import { livePreview } from "./livePreview";
 import { markdownSupport } from "./markdownSupport";
-import { spellcheckExtension } from "./spelling";
 
 export interface EditorOptions {
   /** `editor.lineNumbers` */
   lineNumbers: boolean;
   /** `experimental.livePreview` */
   livePreview: boolean;
-  /** `editor.spellcheck` (S17; absent means off) */
-  spellcheck?: boolean;
 }
+
+/** Spell checking (S17): filled by spelling.ts, which loads only when it is switched on. */
+export const spellSlot = new Compartment();
 
 /** Line numbers can be switched on and off in a live editor (the settings panel does). */
 const lineNumberSlot = new Compartment();
@@ -92,7 +92,7 @@ export function createEditorState(
       fenceLanguageSupport(),
       lineNumberSlot.of(options.lineNumbers ? lineNumbers() : []),
       options.livePreview ? livePreview((u) => u) : [],
-      spellcheckExtension(options.spellcheck === true),
+      spellSlot.of([]),
       ...extra,
     ],
   });

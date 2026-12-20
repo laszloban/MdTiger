@@ -26,31 +26,31 @@ import {
 } from "./formatting";
 import { showFenceLanguages } from "./fenceLanguages";
 import { insertTable, standardizeAllTables, standardizeTableAt } from "./tables";
-import { editTable, tableEditWhy, type TableEdit } from "./tableEdit";
+import { inTable } from "./tables";
+import type { TableEdit } from "./tableEdit";
 
 export interface FormatDef {
   id: string;
   label: string;
   shortcut?: string;
   run: (state: EditorState, memory?: TaskMemory) => TransactionSpec | null;
-  /** Why the command does not apply to the editor's state (table structure: the cursor is not in a table); null when it does. Greyed while it says why. */
-  why?: (state: EditorState) => string | null;
 }
 
-/** The structural table edits (FR-TABLE-04, S17). No default shortcuts: the user can bind them. */
-export const TABLE_EDIT_COMMANDS: readonly { id: string; label: string; edit: TableEdit }[] = [
-  { id: "table.rowAbove", label: "Insert row above", edit: "rowAbove" },
-  { id: "table.rowBelow", label: "Insert row below", edit: "rowBelow" },
-  { id: "table.deleteRow", label: "Delete row", edit: "deleteRow" },
-  { id: "table.colLeft", label: "Insert column left", edit: "colLeft" },
-  { id: "table.colRight", label: "Insert column right", edit: "colRight" },
-  { id: "table.deleteCol", label: "Delete column", edit: "deleteCol" },
-  { id: "table.moveColLeft", label: "Move column left", edit: "moveColLeft" },
-  { id: "table.moveColRight", label: "Move column right", edit: "moveColRight" },
-  { id: "table.alignLeft", label: "Align column left", edit: "alignLeft" },
-  { id: "table.alignCenter", label: "Align column center", edit: "alignCenter" },
-  { id: "table.alignRight", label: "Align column right", edit: "alignRight" },
-  { id: "table.alignNone", label: "Remove column alignment", edit: "alignNone" },
+/** The structural table edits (FR-TABLE-04, S17): `table.<edit>` and its label. The edits load on first use (tableEdit.ts),
+ *  so the startup bundle keeps only this list. No default shortcuts: the user can bind them. */
+export const TABLE_EDITS: readonly [TableEdit, string][] = [
+  ["rowAbove", "Insert row above"],
+  ["rowBelow", "Insert row below"],
+  ["deleteRow", "Delete row"],
+  ["colLeft", "Insert column left"],
+  ["colRight", "Insert column right"],
+  ["deleteCol", "Delete column"],
+  ["moveColLeft", "Move column left"],
+  ["moveColRight", "Move column right"],
+  ["alignLeft", "Align column left"],
+  ["alignCenter", "Align column center"],
+  ["alignRight", "Align column right"],
+  ["alignNone", "Remove column alignment"],
 ];
 
 export const FORMAT_COMMANDS: readonly FormatDef[] = [
@@ -71,7 +71,6 @@ export const FORMAT_COMMANDS: readonly FormatDef[] = [
   { id: "table.insert", label: "Insert table", run: (s) => insertTable(s, 3, 3) },
   { id: "table.standardize", label: "Standardize table", run: standardizeTableAt },
   { id: "table.standardizeAll", label: "Standardize all tables", run: standardizeAllTables },
-  ...TABLE_EDIT_COMMANDS.map((t) => ({ id: t.id, label: t.label, run: (s: EditorState) => editTable(s, t.edit), why: (s: EditorState) => tableEditWhy(s, t.edit) })),
 ];
 
 export interface FormatHost {
@@ -99,11 +98,7 @@ export function registerFormatCommands(registry: CommandRegistry, host: FormatHo
       id: def.id,
       label: def.label,
       shortcut: def.shortcut,
-      enabled: () => {
-        if (!host.enabled(def.id)) return false;
-        const v = host.view();
-        return !def.why || (!!v && def.why(v.state) === null);
-      },
+      enabled: () => host.enabled(def.id),
       run: () => {
         applyFormat(host, def.run);
         // The Code block command leaves the cursor in the info string: offer the languages right away (FR-CODE-09).
@@ -111,6 +106,18 @@ export function registerFormatCommands(registry: CommandRegistry, host: FormatHo
           const v = host.view();
           if (v) showFenceLanguages(v);
         }
+      },
+    });
+  }
+  for (const [edit, label] of TABLE_EDITS) {
+    const id = `table.${edit}`;
+    registry.register({
+      id,
+      label,
+      enabled: () => host.enabled(id) && !!host.view() && inTable(host.view()!.state),
+      run: async () => {
+        const { editTable } = await import("./tableEdit");
+        applyFormat(host, (s) => editTable(s, edit));
       },
     });
   }

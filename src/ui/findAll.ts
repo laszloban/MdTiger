@@ -2,7 +2,17 @@
 // find bar under its rows. One group per tab, one button per match; picking a
 // row hands its tab and range back to the app.
 
-import type { FindAllMatch, FindAllResult } from "../editor/findAll";
+import type { FindOptions } from "../editor/find";
+import { findInDocs, type FindAllMatch, type FindAllResult, type FindAllSource } from "../editor/findAll";
+
+/** What the find bar needs from the app (S17, FR-SEARCH-02). */
+export interface FindAllHooks {
+  /** The open tabs, in tab order. */
+  docs(): FindAllSource[];
+  activeId(): string | null;
+  /** Shows the match; resolves when the tab switch and the scroll are done. */
+  pick(p: FindAllPick): void | Promise<void>;
+}
 
 export interface FindAllPick {
   docId: string;
@@ -64,4 +74,43 @@ export function renderFindAll(list: HTMLElement, r: FindAllResult, hasText: bool
     parts.push(group);
   }
   list.replaceChildren(...parts);
+}
+
+const wired = new WeakSet<HTMLElement>();
+
+/** Searches the open tabs and redraws the list. A row that had the focus keeps it (picking a row switches tabs, which
+ *  refreshes the list), and the picked row takes the focus back from the tab's view once the jump is done. */
+export function refreshFindAll(list: HTMLElement, search: HTMLInputElement, options: FindOptions, hooks: FindAllHooks, open: () => boolean): void {
+  const focusRow = (doc: string | undefined, from: string | undefined) => {
+    if (!open()) return;
+    const row = [...list.querySelectorAll<HTMLElement>(".find-all-row")].find((b) => b.dataset.doc === doc && b.dataset.from === from);
+    row?.focus({ preventScroll: true });
+  };
+  if (!wired.has(list)) {
+    wired.add(list);
+    // Arrow keys move between the rows; Arrow Up on the first goes back to the search field, Arrow Down there to the first row.
+    list.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const rows = [...list.querySelectorAll<HTMLElement>(".find-all-row")];
+      const i = rows.indexOf(document.activeElement as HTMLElement);
+      if (i < 0) return;
+      e.preventDefault();
+      if (e.key === "ArrowUp" && i === 0) search.focus();
+      else rows[Math.min(rows.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)))].focus();
+    });
+    search.addEventListener("keydown", (e) => {
+      const first = e.key === "ArrowDown" && !list.hidden ? list.querySelector<HTMLElement>(".find-all-row") : null;
+      if (first) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+  }
+  const focused = list.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+  const top = list.scrollTop;
+  renderFindAll(list, findInDocs(hooks.docs(), options), options.search !== "", hooks.activeId(), (p) => {
+    void Promise.resolve(hooks.pick(p)).then(() => focusRow(p.docId, String(p.from)));
+  });
+  list.scrollTop = top;
+  if (focused) focusRow(focused.dataset.doc, focused.dataset.from);
 }

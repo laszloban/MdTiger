@@ -6,7 +6,8 @@
 // platform must never change the text by itself (FR-FILE-03).
 
 import { syntaxTree } from "@codemirror/language";
-import { Compartment, RangeSetBuilder, type Extension } from "@codemirror/state";
+import { RangeSetBuilder, type Extension } from "@codemirror/state";
+import { spellSlot } from "./createEditor";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 
 /** Syntax nodes whose text is not prose. */
@@ -44,18 +45,13 @@ const codeNotChecked = ViewPlugin.fromClass(
   { decorations: (v) => v.decorations },
 );
 
-const spellSlot = new Compartment();
-
 function spelling(on: boolean): Extension {
   return on ? [EditorView.contentAttributes.of({ spellcheck: "true", autocorrect: "off", autocapitalize: "off" }), codeNotChecked] : [];
 }
 
-/** The editor extension, with spell checking on or off (`editor.spellcheck`). */
-export function spellcheckExtension(on: boolean): Extension {
-  return spellSlot.of(spelling(on));
-}
-
-/** Switches spell checking in a live editor (the settings panel does, for every open tab). */
+/** Switches spell checking in a live editor (`editor.spellcheck`; the app does it for every open tab and each new one). */
 export function setSpellcheck(view: EditorView, on: boolean): void {
+  const now = spellSlot.get(view.state);
+  if ((Array.isArray(now) && now.length > 0) === on) return; // already so: no transaction on every tab change
   view.dispatch({ effects: spellSlot.reconfigure(spelling(on)) });
 }

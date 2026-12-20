@@ -35,8 +35,7 @@ import type { Mode } from "../core/doc";
 import type { EditorState } from "@codemirror/state";
 import { codeBlocker, type FormatState, formatStateAt } from "../editor/formatting";
 import { inTable } from "../editor/tables";
-import { columnAlignAt, tableEditWhy } from "../editor/tableEdit";
-import { TABLE_EDIT_COMMANDS } from "../editor/formatCommands";
+import { TABLE_EDITS } from "../editor/formatCommands";
 import { formatShortcut } from "../core/keys";
 
 /** Why formatting is unavailable right now, or null when it is available. The one place that decides. */
@@ -396,21 +395,25 @@ export function mountFormatToolbar(parent: HTMLElement, host: FormatToolbarHost)
       ...(here && cur ? structureRows(cur.state, close) : []),
     ];
   }
-  /** Rows, columns and alignment of the table under the cursor (FR-TABLE-04); only shown inside a table. */
+  /** Rows, columns and alignment of the table under the cursor (FR-TABLE-04); only shown inside a table. The rows come
+   *  with the lazily loaded table edits (S17: they are not in the startup bundle). */
   function structureRows(state: EditorState, close: () => void): HTMLElement[] {
-    const align = columnAlignAt(state);
-    const out: HTMLElement[] = [];
-    TABLE_EDIT_COMMANDS.forEach((t, i) => {
-      if (i === 0 || i === 3 || i === 6 || i === 8) out.push(sepRow());
-      const checked = t.edit.startsWith("align") && align === t.edit.slice(5).toLowerCase();
-      const b = menuRow(t.label, shortcutOf(t.id), !checked && tableEditWhy(state, t.edit) !== null, () => {
-        close();
-        run(t.id);
-      }, undefined, checked, `fmt-${t.id.replace("table.", "table-")}`);
-      b.classList.toggle("fmt-current", checked); // the column's alignment now
-      out.push(b);
+    const box = document.createElement("div");
+    void import("../editor/tableEdit").then(({ columnAlignAt, tableEditWhy }) => {
+      const align = columnAlignAt(state);
+      TABLE_EDITS.forEach(([edit, label], i) => {
+        if (i === 0 || i === 3 || i === 6 || i === 8) box.append(sepRow());
+        const id = `table.${edit}`;
+        const checked = edit.startsWith("align") && align === edit.slice(5).toLowerCase();
+        const b = menuRow(label, shortcutOf(id), !checked && tableEditWhy(state, edit) !== null, () => {
+          close();
+          run(id);
+        }, undefined, checked, `fmt-table-${edit}`);
+        b.classList.toggle("fmt-current", checked); // the column's alignment now
+        box.append(b);
+      });
     });
-    return out;
+    return [box];
   }
   function tableMenu(close: () => void): HTMLElement {
     const m = document.createElement("div");

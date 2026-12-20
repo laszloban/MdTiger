@@ -48,6 +48,7 @@ export class Autosave {
     d.onWindowBlur(() => {
       if (this.mode === "focus") for (const doc of this.d.docs()) void this.saveDoc(doc);
     });
+    this.changed(); // it is created when autosave is switched on: documents that are dirty already are picked up
   }
 
   get mode(): AutosaveSetting {

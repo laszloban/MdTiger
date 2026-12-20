@@ -79,7 +79,7 @@ describe("S17 editing extras", () => {
     await app.key("Escape");
   });
 
-  it("2. Context menu in a table: Insert row below and Delete column run as commands; the palette greys them outside a table", async () => {
+  it("2. Context menu in a table: Insert row below and Delete column run as commands; they are greyed outside a table", async () => {
     const app = await start({ files: [tmpDoc("table2.md", TABLE + "\nAfter the table.\n")] });
     await caretAfter(app, "| app");
     await app.key("Shift+F10");
@@ -93,7 +93,6 @@ describe("S17 editing extras", () => {
     assert.ok(!(await text(app)).includes("Name"));
     await caretAfter(app, "After the");
     assert.equal(await app.eval(`window.__mdtiger.commands.isEnabled('table.rowBelow')`), false);
-    assert.match(await app.eval(`window.__mdtiger.commands.get('table.rowBelow').whyDisabled()`), /cursor in a table/);
   });
 
   it("3. Ctrl+Shift+F lists the matches of every open tab; a row in another tab activates it with the match selected", async () => {
