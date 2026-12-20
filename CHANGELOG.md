@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.1.0] - unreleased
+
+### Added
+
+- TeX math: `$…$`, `$$…$$` and ```` ```math ```` blocks rendered with MathJax, offline; autocomplete for TeX commands inside math; a TeX math help panel.
+- Live preview: edit in place, with the line under the cursor shown as Markdown and the rest rendered.
+- GitHub alert blocks (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`).
+- Mermaid: colours from the theme, a zoom and pan view, export of a diagram as SVG or PNG.
+- Clipboard: paste rich text (Word, browsers) as Markdown, copy as rich text, paste an image (saved next to the document).
+- Export to a self-contained HTML file; line numbers for code blocks (setting); copy button for inline code.
+- Table structure edits (rows, columns, move, alignment), search across all open tabs, autosave and spell checking (both off by default).
+- macOS (universal) and Linux (deb, AppImage) builds.
+
+### Changed
+
+- The outline shows headings as plain text, without Markdown markup.
+- "Show in folder" selects the file.
+
 ## [1.0.0] - 2026-12-18
 
 First release.
