@@ -189,6 +189,15 @@ listener), `ui/contextMenu.ts` (optional `pasteRich` in `EditHost`, `paste({ pla
 entry), `host/*` (three methods), `main.rs` (module and both handler lists), `Cargo.toml` (`png`),
 `tests/e2e/lib/app.mjs` (`runClipboardPs` is exported), README (feature line, shortcut row).
 
+**Lazy loading (after merging S13).** `tools/check-bundle.mjs` gives each of S14 to S17 at most 5 kB of entry-chunk
+growth over the S13 size (485,127 bytes). The converter, the HTML cleaner, image paste, the menu's rich paste and Copy
+as rich text are in a lazily loaded chunk (`src/clipboard/impl.ts`, about 15 kB, via `lazy.ts`), preloaded
+2.5 s after startup. In the startup chunk stay only the paste listener (it must read the event while it is live:
+before the chunk is there, a paste with HTML or an image is cancelled at once and finished when it has loaded), the
+loader, the copy hook in `rich.ts` and the command registrations. The lazy chunk must not import the editor or the
+renderer: Rolldown then splits the shared modules into extra startup chunks; `clipboard.ts` passes the Markdown
+renderer in instead. Entry chunk 487,380 bytes (+2,253 over S13).
+
 **Dependency.** `png = "0.18"` as a direct dependency, the version Tauri already pulls in (the lock file gains one
 line, nothing new is downloaded). No front-end dependency: the converter is our own (about 400 lines), so it can
 handle Word's `mso-list` paragraphs and Google Docs' wrapper, and the main chunk grew by about 15 kB
@@ -216,7 +225,7 @@ handle Word's `mso-list` paragraphs and Google Docs' wrapper, and the main chunk
 - E2E: `app.key("Ctrl+V", { commands: ["paste"] })`, like the S05 copy test with `commands: ["copy"]`; the suite
   saves the user's clipboard (text, or an image as PNG) before it starts and puts it back afterwards.
 
-**Tests.** Vitest 474 (30 new in `src/clipboard/`, 2 changed in `contextMenu.test.ts`), cargo 60 (8 new),
+**Tests.** Vitest 474 at first, 526 after merging S13 (31 new in `src/clipboard/`, 2 changed in `contextMenu.test.ts`), cargo 60 (8 new),
 `npm run typecheck` clean, startup bundle within budget. The S15 e2e suite (7 tests) was written but **not run**:
 it needs Windows. A smoke test in Chromium (the Vite dev server with a synthetic paste and copy event) confirmed the
 paste listener, the Markdown insertion, the rendered copy handler and the untitled-image hint.
@@ -234,4 +243,6 @@ paste listener, the Markdown insertion, the rendered copy handler and the untitl
 | S15-07 | Images in copied HTML are `file:///` URLs (web images keep their URL). Word loads them; Outlook may or may not, depending on its settings; Teams does not take local images. Nothing is embedded as data. | Accept for now; embedding belongs with the HTML export (S16) if wanted. |
 | S15-08 | The Rendered copy's plain-text part is the browser's selection text. When S13 (math) is merged, formulas appear as TeX in the HTML part (`data-tex`, as S13's step file specifies) but the plain-text part depends on S13's own copy handling. | Check after both are merged into `phase-2` (note left for S13). |
 | S15-09 | Converter limits: emphasis right before punctuation after a letter (`a**(b)**`) is not valid Markdown emphasis; Word's numbered lists are renumbered from 1 (the list's own numbers are not kept); `rowspan` is flattened; images inside pasted HTML are linked only when they are `http(s)` (no download, NFR-03). | Accept; fix cases the owner meets in real use. |
+| S15-11 | Copying a Rendered selection that contains formulas goes through S13's math copy, so the copy is the TeX as plain text only, with no rich HTML. | Accept; a combined copy (HTML with `$…$` for the formulas) can follow if wanted. |
+| S15-12 | A Rendered copy in the first ~2.5 s after startup, before the lazy clipboard chunk has loaded, is the browser's own copy (its HTML carries the theme's inline styles), not the cleaned HTML. | Accept: a copy event cannot wait for a chunk to load. |
 | S15-10 | The e2e suite restores the clipboard's text or image only; other formats the user had (e.g. Word's rich formats) are not restored. | Accept (test machine). |
