@@ -1838,3 +1838,207 @@ textarea {
   text-decoration-color: var(--fg-muted);
   text-underline-offset: 3px;
 }
+
+/* ---------------------------------------------------------------- S13 TeX math */
+/* Source mode: the extent of a formula in a faint colour; the delimiters stay muted. */
+.tok-math {
+  color: var(--tok-math);
+}
+
+@layer render {
+  /* Until MathJax has typeset it (and when it fails) a formula shows its TeX. */
+  .rendered-doc :is(.math-inline, .math-display):not([data-state="done"]) {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    color: var(--fg-muted);
+    white-space: pre-wrap;
+  }
+  .rendered-doc .math-inline svg {
+    display: inline;
+    overflow: visible;
+  }
+  .rendered-doc .math-display {
+    display: block;
+    margin: 0.8em 0;
+    text-align: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .rendered-doc .math-display svg {
+    display: inline-block;
+    max-width: none;
+  }
+  .rendered-doc :is(.math-inline, .math-display).math-error {
+    color: var(--danger);
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+    border-radius: 4px;
+    padding: 0 4px;
+    cursor: help;
+  }
+  .rendered-doc .math-display.math-error {
+    text-align: left;
+    padding: 6px 10px;
+  }
+}
+
+/* The math autocomplete's preview (FR-MD-08) */
+.cm-tooltip.cm-completionInfo {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  color: var(--fg);
+  padding: 8px 10px;
+}
+.math-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 120px;
+  max-width: 320px;
+}
+.math-preview-pic {
+  min-height: 2em;
+  font-family: var(--font-mono);
+  color: var(--fg-muted);
+  text-align: center;
+  overflow: hidden;
+}
+.math-preview-pic.ready {
+  color: var(--fg);
+  font-size: 1.8em;
+}
+.math-preview-desc {
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+}
+
+/* The TeX math help panel (FR-MD-09): non-modal, on the right of the editor area. */
+#math-help {
+  flex: none;
+  width: 380px;
+  max-width: 45vw;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-sidebar);
+  border-left: 1px solid var(--border);
+}
+.math-help-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 4px 6px 2px 12px;
+}
+.math-help-title {
+  flex: 1;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.math-help-filter-row {
+  flex: none;
+  padding: 2px 8px 6px;
+}
+#math-help-filter {
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+#math-help-filter:focus {
+  outline: 1px solid var(--accent);
+  border-color: var(--accent);
+}
+#math-help-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 10px 16px;
+  outline: none;
+}
+.math-help-section h3 {
+  margin: 14px 2px 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.math-help-intro,
+.math-help-none {
+  margin: 0 2px 6px;
+  color: var(--fg-muted);
+}
+.math-help-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "source actions"
+    "pic pic"
+    "note note";
+  gap: 4px 8px;
+  margin: 6px 0;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.math-help-source {
+  grid-area: source;
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.math-help-pic {
+  grid-area: pic;
+  padding: 4px 0;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-height: 1.5em;
+  font-size: 15px;
+}
+.math-help-pic.math-error {
+  color: var(--danger);
+}
+.math-help-note {
+  grid-area: note;
+  color: var(--fg-muted);
+}
+.math-help-actions {
+  grid-area: actions;
+  display: flex;
+  gap: 4px;
+}
+.math-help-actions button {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-chrome);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.math-help-actions button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.math-help-actions button:disabled {
+  color: var(--fg-muted);
+  cursor: default;
+}
+@media print {
+  #math-help {
+    display: none !important;
+  }
+}

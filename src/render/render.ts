@@ -10,6 +10,7 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { mathSource } from "../editor/mathSyntax";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -293,6 +294,12 @@ export function renderBlock(ctx: RenderContext, top: SyntaxNode, bare = false): 
         const id = k === 1 ? `fnref-${label}` : `fnref-${label}-${k}`;
         return `<sup class="footnote-ref"><a href="#fn-${esc(label)}" id="${esc(id)}"${pos(n)}>${num}</a></sup>`;
       }
+      case "InlineMath": {
+        // Typeset later (math.ts); until then, and if it fails, the source shows. A span even for display
+        // math: a <div> would end the paragraph.
+        const m = mathSource(n, src);
+        return `<span class="${m.display ? "math-display" : "math-inline"}"${pos(n)} data-tex="${esc(m.tex)}">${esc(slice(n))}</span>`;
+      }
       case "Escape":
         return esc(slice(n).slice(1));
       case "Entity":
@@ -384,9 +391,15 @@ export function renderBlock(ctx: RenderContext, top: SyntaxNode, bare = false): 
   function codeBlock(n: SyntaxNode): string {
     const info = n.getChild("CodeInfo");
     const lang = info ? slice(info).trim().split(/\s+/)[0].toLowerCase() : "";
+    // ```math is display math (S13).
+    if (lang === "math" && n.name === "FencedCode") return mathBlock(n, codeText(n), true);
     // Chrome (language label, copy button), highlighting and Mermaid are added after rendering (rich.ts).
     const cls = lang === "mermaid" ? ` class="mermaid-block" data-state="pending"` : ` class="code-block"`;
     return `<div${cls}${pos(n)}${lang ? ` data-lang="${esc(lang)}"` : ""}><pre><code>${esc(codeText(n))}</code></pre></div>\n`;
+  }
+
+  function mathBlock(n: SyntaxNode, tex: string, fence = false): string {
+    return `<div class="math-display"${pos(n)} data-tex="${esc(tex)}"${fence ? ` data-fence="1"` : ""}>${esc(`$$${tex}$$`)}</div>\n`;
   }
 
   function list(n: SyntaxNode): string {
@@ -478,6 +491,8 @@ export function renderBlock(ctx: RenderContext, top: SyntaxNode, bare = false): 
         return list(n);
       case "Blockquote":
         return `<blockquote${pos(n)}>\n${children(n)}</blockquote>\n`;
+      case "BlockMath":
+        return mathBlock(n, mathSource(n, src).tex);
       case "HorizontalRule":
         return `<hr${pos(n)}>\n`;
       case "Table":
