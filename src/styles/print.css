@@ -118,7 +118,8 @@
   .rendered-doc .mermaid-block,
   .rendered-doc .mermaid-svg,
   .rendered-doc blockquote,
-  .rendered-doc .code-block {
+  .rendered-doc .code-block,
+  .rendered-doc .math-display {
     break-inside: avoid;
   }
   .rendered-doc :is(h1, h2, h3, h4, h5, h6) {
