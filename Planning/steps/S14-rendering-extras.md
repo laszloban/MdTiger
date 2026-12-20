@@ -45,9 +45,10 @@ document.
   title row `<p class="markdown-alert-title">` (Lucide icon + "Note") and the
   rest of the quote's content. The class names are GitHub's, so custom styles
   written for GitHub work.
-- Icons as inline Lucide SVG (`info`, `lightbulb`, `message-square-warning`,
-  `triangle-alert`, `octagon-alert`), drawn with `currentColor`. No Unicode
-  glyphs (HANDOFF §8).
+- Icons: Lucide's `info`, `lightbulb`, `message-square-warning`,
+  `triangle-alert` and `octagon-alert`, as CSS masks in `alerts.css` painted
+  in the alert's colour (so the path data is not in the entry chunk). No
+  Unicode glyphs (HANDOFF §8).
 - Alerts nest like quotes (inside lists, other quotes); GitHub only allows
   them at the top level, MdTiger is lenient.
 - Colours: five new token pairs `--alert-note` … `--alert-caution` (light,
@@ -75,9 +76,11 @@ document.
 
 ### 3.3 Diagram viewer (`src/ui/diagramViewer.ts`, FR-MERMAID-05)
 
-- The Mermaid block's chrome gets three more buttons, shown on hover like the
-  others: **Zoom** (opens the viewer), **SVG** and **PNG** (export). A
-  double-click on a diagram also opens the viewer.
+- The Mermaid block's chrome gets one more button, shown on hover like the
+  others: **Zoom** (opens the viewer, where SVG and PNG export are). A
+  double-click on a diagram also opens the viewer. The viewer and the export
+  code are loaded with `import()` on first use (entry-size rule of
+  `tools/check-bundle.mjs`).
 - The viewer is an overlay over the window, like the command palette (it
   holds the app's commands while it shows), with the diagram and a toolbar:
   zoom out, the zoom level, zoom in, fit, actual size, SVG, PNG, Close
@@ -216,8 +219,22 @@ Done 2026-12-20 on branch `claude/s14-rendering-extras-35edb1`, PR into
   `textContent`. Reference links whose label is not defined show their label
   text without brackets (the rendered view shows the brackets), as before.
   `plainHeadingText` is kept but no longer used by the outline.
+- **Entry chunk (after merging S13, 2026-12-20).** S13 added the rule that
+  the entry chunk may grow at most 5 kB over S12. The first S14 version added
+  12.4 kB. It was cut to 1.8 kB by moving things out of the entry chunk:
+  - the zoom view and export (`diagramViewer.ts`, `diagramExport.ts`) and
+    the Mermaid token mapping (`diagramTheme.ts`) are loaded with `import()`;
+  - the alert icons became CSS masks;
+  - the SVG and PNG buttons moved from the diagram's chrome into the zoom
+    view;
+  - outline entities are decoded by a `<textarea>` instead of a table;
+  - the old regex `plainHeadingText` was removed (its tests now go through
+    the tree).
+  Measured with `npx vite build` and `node tools/check-bundle.mjs`:
+  `phase-2` alone 485,127 bytes, `phase-2` + S14 486,935 bytes, against a
+  limit of 485,629 (see S14-06).
 - **Tests on this machine (macOS):** `npm run typecheck` clean; `npm test`
-  470 passed (39 files; 445 before S14); `cargo test` 57 passed. The e2e suite was written
+  521 passed after merging `phase-2` (445 before S13 and S14); `cargo test` 57 passed. The e2e suite was written
   but **not run** (Windows only).
 - **Checked by hand on the macOS debug build** (`MDTIGER_PROFILE_DIR` on a
   scratch folder): the five alerts and the plain quote in light and dark;
@@ -235,4 +252,5 @@ Done 2026-12-20 on branch `claude/s14-rendering-extras-35edb1`, PR into
 | S14-02 | Alerts are recognised inside lists and nested quotes too; GitHub only renders them at the top level. | Accept: lenient is more useful; nothing breaks for GitHub documents. |
 | S14-03 | The zoom view is a snapshot: an edit to the diagram while the view is open is not shown until it is opened again. | Accept (the view holds the app's commands, as the palette does, so editing while it is open is unusual). |
 | S14-04 | Export names the file after the diagram's position among the rendered diagrams; in a very large document whose end is not rendered yet the number is still right (earlier diagrams are always rendered first). | None; for the record. |
+| S14-06 | With S13 merged, `phase-2` alone is 4,498 bytes over the S12 entry baseline, which leaves 502 bytes. S14 needs 1,808 bytes in the entry chunk (alert detection, the tree-based outline text, the Zoom button and its lazy loaders, two host methods), so `check-bundle.mjs` fails on the combined branch. | Coordinator's decision: raise `ENTRY_BASELINE_BYTES` by S14's share with a note, or say which S14 feature should leave the entry chunk. |
 | S14-05 | The SVG export embeds the app's body font by name (`Segoe UI` / system fonts). On a machine without that font the text uses a fallback and may be wider than its box. | Accept; converting text to paths is out of scope. |

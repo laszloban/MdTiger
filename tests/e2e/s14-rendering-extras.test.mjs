@@ -53,7 +53,7 @@ describe("S14 rendering extras", () => {
       return {
         titles: alerts.map((a) => a.querySelector('.markdown-alert-title').textContent),
         types: alerts.map((a) => [...a.classList].find((c) => c.startsWith('markdown-alert-'))),
-        icons: alerts.filter((a) => a.querySelector('.markdown-alert-title svg')).length,
+        icons: alerts.filter((a) => a.querySelector('.markdown-alert-title .markdown-alert-icon')).length,
         colours: new Set(alerts.map((a) => getComputedStyle(a).borderLeftColor)).size,
         quotes: document.querySelectorAll('${DOC} > blockquote').length,
         quoteText: document.querySelector('${DOC} > blockquote').textContent,
@@ -92,11 +92,11 @@ describe("S14 rendering extras", () => {
     await app.eval(`document.querySelector('${DOC} .mermaid-zoom').click()`);
     await app.waitFor(`!!document.getElementById('diagram-viewer')`);
     assert.equal(await app.eval(`!!document.querySelector('#diagram-viewer .dv-canvas svg')`), true);
-    const before = await app.eval(`window.__mdtiger.diagrams.viewer.state().scale`);
+    const level = () => app.eval(`parseInt(document.getElementById('dv-level').textContent, 10)`);
+    const before = await level();
     await app.eval(`document.getElementById('dv-zoom-in').click()`);
-    const after1 = await app.eval(`window.__mdtiger.diagrams.viewer.state().scale`);
-    assert.ok(after1 > before, `zoomed in (${before} -> ${after1})`);
-    assert.equal(await app.eval(`document.getElementById('dv-level').textContent`), `${Math.round(after1 * 100)}%`);
+    const after1 = await level();
+    assert.ok(after1 > before, `zoomed in (${before}% -> ${after1}%)`);
     await app.key("Escape");
     await app.waitFor(`!document.getElementById('diagram-viewer')`);
   });
@@ -108,14 +108,19 @@ describe("S14 rendering extras", () => {
     const svgPath = join(getRunDir(), "s14", "out-diagram.svg");
     const pngPath = join(getRunDir(), "s14", "out-diagram.png");
     await app.eval(`window.__mdtiger.testHooks.nextExportPath = ${JSON.stringify(svgPath)}`);
-    await app.eval(`document.querySelector('${DOC} .mermaid-export-svg').click()`);
+    const openView = async () => {
+      await app.eval(`document.querySelector('${DOC} .mermaid-zoom').click()`);
+      await app.waitFor(`!!document.getElementById('dv-export-svg')`);
+    };
+    await openView();
+    await app.eval(`document.getElementById('dv-export-svg').click()`);
     for (let i = 0; i < 100 && !existsSync(svgPath); i++) await sleep(100);
     const svg = readFileSync(svgPath, "utf8");
     assert.match(svg, /^<\?xml[^>]*>\s*<svg[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
     assert.match(svg, /<text/, "labels are SVG text");
     assert.doesNotMatch(svg, /foreignObject/);
     await app.eval(`window.__mdtiger.testHooks.nextExportPath = ${JSON.stringify(pngPath)}`);
-    await app.eval(`document.querySelector('${DOC} .mermaid-export-png').click()`);
+    await app.eval(`document.getElementById('dv-export-png').click()`);
     for (let i = 0; i < 100 && !existsSync(pngPath); i++) await sleep(100);
     const png = readFileSync(pngPath);
     assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

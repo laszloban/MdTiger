@@ -11,7 +11,6 @@ import {
   currentHeadingIndex,
   expandToLevelKeys,
   headingsFromState,
-  plainHeadingText,
   reconcileFolds,
   sameOutline,
   visibleRows,
@@ -48,9 +47,9 @@ describe("headings", () => {
   });
 
   it("strips inline Markdown to plain text", () => {
-    expect(plainHeadingText("**bold** and *it* and `code` and [link](http://x.y) and ![img](a.png)")).toBe("bold and it and code and link and img");
-    expect(plainHeadingText("[ref link][r] ~~gone~~ <b>html</b> \\*literal\\*")).toBe("ref link gone html *literal*");
-    expect(plainHeadingText("snake_case_name and `a*b*c`")).toBe("snake_case_name and a*b*c");
+    expect(texts("# " + "**bold** and *it* and `code` and [link](http://x.y) and ![img](a.png)" + "\n")).toEqual(["bold and it and code and link and img"]);
+    expect(texts("# " + "[ref link][r] ~~gone~~ <b>html</b> \\*literal\\*" + "\n")).toEqual(["ref link gone html *literal*"]);
+    expect(texts("# " + "snake_case_name and `a*b*c`" + "\n")).toEqual(["snake_case_name and a*b*c"]);
     expect(texts("# A **b** `c` [t](u)\n")).toEqual(["A b c t"]);
   });
 

@@ -5,10 +5,11 @@
 // incremental re-render of the rest of the document does not redo it.
 //
 // S14: the colours come from the app's colour tokens (Mermaid's `base` theme, diagramTheme.ts); the chrome has Zoom,
-// SVG and PNG buttons, which call the actions main.ts sets (`setDiagramActions`, src/ui/diagramViewer.ts).
+// a Zoom button (and a double click on the diagram) that loads the zoom view, src/ui/diagramViewer.ts, on first use;
+// SVG and PNG export are in that view. Little of this is in the entry chunk (tools/check-bundle.mjs).
 
 import { blockCode, copyPlain, flashCopied, NEAR_VIEWPORT_PX } from "./code";
-import { type DiagramTheme, mermaidConfig, readTokens } from "./diagramTheme";
+import type { DiagramTheme } from "./diagramTheme";
 
 type MermaidApi = typeof import("mermaid").default;
 
@@ -29,20 +30,21 @@ export function setMermaidThemeSource(fn: () => DiagramTheme): void {
   themeSource = fn;
 }
 
-/** What the Zoom, SVG and PNG buttons of a diagram do (S14). main.ts sets them; until then the buttons do nothing. */
-export interface DiagramActions {
-  open(block: HTMLElement): void;
-  export(block: HTMLElement, ext: "svg" | "png"): void;
+/** What the zoom view needs from the app (S14): main.ts sets it; the view module is loaded on the first Zoom click. */
+let diagramDeps: object | null = null;
+export function setDiagramDeps(d: object): void {
+  diagramDeps = d;
 }
-let actions: DiagramActions | null = null;
-export function setDiagramActions(a: DiagramActions | null): void {
-  actions = a;
-}
+const openDiagram = (block: HTMLElement) => void import("../ui/diagramViewer").then((m) => m.openDiagram(block, diagramDeps as never));
 
 /** Whether the Mermaid bundle has been requested (tests check it stays false for documents without diagrams). */
 export function mermaidLoaded(): boolean {
   return loaded;
 }
+
+// The token-to-Mermaid mapping is only needed once a diagram is rendered: it comes with Mermaid, not in the entry chunk.
+let themeModule: Promise<typeof import("./diagramTheme")> | null = null;
+const loadTheme = () => (themeModule ??= import("./diagramTheme"));
 
 function loadMermaid(): Promise<MermaidApi> {
   loaded = true;
@@ -67,7 +69,7 @@ let chain: Promise<unknown> = Promise.resolve();
 /** Renders `source` to an SVG string, or throws Mermaid's syntax error. `htmlLabels: false` gives plain SVG text (S14 export). */
 async function renderSvg(source: string, theme: DiagramTheme, htmlLabels = true): Promise<string> {
   // The token values are part of the key: a custom style that changes a token is picked up at the next theme change.
-  const config = mermaidConfig(theme, htmlLabels);
+  const config = (await loadTheme()).mermaidConfig(theme, htmlLabels);
   const key = JSON.stringify(config);
   const hit = cache.get(cacheKey(key, source));
   if (hit !== undefined) return hit;
@@ -99,22 +101,7 @@ export function renderForExport(block: HTMLElement): Promise<string> {
   return renderSvg(blockCode(block), currentMermaidTheme(), false);
 }
 
-/** The background a diagram is drawn on in the theme on screen (for exported files). */
-export function diagramBackground(): string {
-  return readTokens(currentMermaidTheme(), ["bg"]).bg;
-}
-
-function actionButton(cls: string, label: string, title: string): HTMLButtonElement {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = `mermaid-action ${cls}`;
-  b.textContent = label;
-  b.title = title;
-  b.setAttribute("aria-label", title);
-  return b;
-}
-
-/** Adds the toolbar (toggle, zoom, export, copy, label) and the diagram and error areas to a `.mermaid-block`. Idempotent. */
+/** Adds the toolbar (toggle, zoom, copy, label) and the diagram and error areas to a `.mermaid-block`. Idempotent. */
 export function addMermaidChrome(block: HTMLElement): void {
   if (block.dataset.chrome) return;
   block.dataset.chrome = "1";
@@ -134,16 +121,21 @@ export function addMermaidChrome(block: HTMLElement): void {
   const label = document.createElement("span");
   label.className = "code-lang";
   label.textContent = "mermaid";
-  // The chrome is laid out right to left: the label at the right edge, then Copy, PNG, SVG, Zoom, Source.
-  const zoom = actionButton("mermaid-zoom", "Zoom", "Open the diagram in the zoom view");
-  const svg = actionButton("mermaid-export-svg", "SVG", "Export the diagram as an SVG file");
-  const png = actionButton("mermaid-export-png", "PNG", "Export the diagram as a PNG image");
-  chrome.append(toggle, zoom, svg, png, copy, label);
+  const zoom = document.createElement("button");
+  zoom.type = "button";
+  zoom.className = "mermaid-action mermaid-zoom";
+  zoom.textContent = "Zoom";
+  zoom.title = "Zoom, pan and export the diagram";
+  chrome.append(toggle, zoom, copy, label);
   const error = document.createElement("div");
   error.className = "mermaid-error";
   error.hidden = true;
   const diagram = document.createElement("div");
   diagram.className = "mermaid-svg";
+  diagram.ondblclick = () => {
+    getSelection()?.removeAllRanges();
+    if (block.dataset.state === "done") openDiagram(block);
+  };
   block.prepend(chrome, error, diagram);
 }
 
@@ -174,11 +166,7 @@ export function onMermaidClick(target: Element): boolean {
     return true;
   }
   if (btn.classList.contains("mermaid-zoom")) {
-    actions?.open(block);
-    return true;
-  }
-  if (btn.classList.contains("mermaid-export-svg") || btn.classList.contains("mermaid-export-png")) {
-    actions?.export(block, btn.classList.contains("mermaid-export-png") ? "png" : "svg");
+    openDiagram(block);
     return true;
   }
   return false;

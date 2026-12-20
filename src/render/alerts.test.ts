@@ -38,7 +38,7 @@ describe("alerts", () => {
     expect(alerts.length).toBe(5);
     expect(Array.from(alerts, (a) => a.querySelector(".markdown-alert-title")?.textContent)).toEqual(["Note", "Tip", "Important", "Warning", "Caution"]);
     expect(alerts[3].classList.contains("markdown-alert-warning")).toBe(true);
-    expect(alerts[0].querySelector(".markdown-alert-title svg.markdown-alert-icon")).not.toBeNull();
+    expect(alerts[0].querySelector(".markdown-alert-title .markdown-alert-icon")).not.toBeNull();
     expect(alerts[0].querySelector("p:not(.markdown-alert-title)")?.textContent).toBe("Body of NOTE.");
     expect(el.querySelector("blockquote")).toBeNull();
   });

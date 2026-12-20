@@ -30,43 +30,13 @@ export interface OutlineNode {
 const HEADING_NAME = /^(ATX|Setext)Heading([1-6])$/;
 const CONTAINERS = new Set(["Document", "Blockquote", "BulletList", "OrderedList", "ListItem"]);
 
-const ESC = 0xe000;
-
-/** Inline Markdown of a heading reduced to its plain text, for a caller that has only the string (FR-NAV-10). The outline uses
- *  `headingText`, which reads the syntax tree. */
-export function plainHeadingText(raw: string): string {
-  const inline = (s: string): string =>
-    s
-      .replace(/\\([\\`*_{}[\]()#+\-.!|~<>])/g, (_, c: string) => String.fromCharCode(ESC + c.charCodeAt(0)))
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-      .replace(/!?\[([^\]]*)\]\[[^\]]*\]/g, "$1")
-      .replace(/<(https?:\/\/[^>\s]+|mailto:[^>\s]+)>/gi, "$1")
-      .replace(/<\/?[a-zA-Z][^>]*>/g, "")
-      .replace(/(\*\*|__|~~)/g, "")
-      .replace(/\*([^*\n]+)\*/g, "$1")
-      .replace(/(^|[^\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu, "$1$2");
-  const parts = raw.split(/(`+[^`]+?`+)/);
-  const out = parts
-    .map((p, i) => {
-      if (i % 2 === 1) return p.replace(/^`+|`+$/g, "").trim();
-      return inline(p);
-    })
-    .join("");
-  // Escaped characters were parked in the private use area: bring them back as plain characters.
-  return out
-    .replace(/[-]/g, (c) => String.fromCharCode(c.charCodeAt(0) - ESC))
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** Named and numeric character references, as the rendered view shows them. Unknown names stay as written. */
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", copy: "\u00a9", reg: "\u00ae", trade: "\u2122", hellip: "\u2026", mdash: "\u2014", ndash: "\u2013", laquo: "\u00ab", raquo: "\u00bb", ldquo: "\u201c", rdquo: "\u201d", lsquo: "\u2018", rsquo: "\u2019", times: "\u00d7", deg: "\u00b0", euro: "\u20ac" };
+/** A character reference (`&amp;`, `&#233;`) as the rendered view shows it: the HTML parser of a <textarea> (plain text,
+ *  never markup or script) decodes it, so every HTML entity is known without a table in the bundle. */
+let decoder: HTMLTextAreaElement | null = null;
 export function decodeEntity(ref: string): string {
-  const m = /^&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([A-Za-z][A-Za-z0-9]*));$/.exec(ref);
-  if (!m) return ref;
-  if (m[3]) return ENTITIES[m[3]] ?? ref;
-  const code = m[1] ? parseInt(m[1], 10) : parseInt(m[2], 16);
-  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "\ufffd";
+  decoder ??= document.createElement("textarea");
+  decoder.innerHTML = ref;
+  return decoder.value;
 }
 
 /** Nodes that are syntax, not text. */

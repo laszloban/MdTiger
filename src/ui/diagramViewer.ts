@@ -1,7 +1,9 @@
 // The zoom view and the export of one Mermaid diagram (S14, FR-MERMAID-05). The diagram's Zoom button (or a double
 // click on the diagram) opens an overlay that shows a copy of the SVG already on screen, with zoom (wheel, buttons,
-// keys) and pan (drag, arrow keys). The SVG and PNG buttons, in the block's chrome and in the overlay, save the diagram
+// keys) and pan (drag, arrow keys). The SVG and PNG buttons of the overlay save the diagram
 // through a Save dialog. Like the palette, the overlay holds the app's commands still while it shows.
+//
+// Loaded on the first Zoom click (mermaid.ts imports it), so none of this is in the entry chunk.
 
 import { createElement, Scan, X, ZoomIn, ZoomOut, type IconNode } from "lucide";
 import type { Doc } from "../core/doc";
@@ -10,7 +12,8 @@ import { fileName } from "../core/paths";
 import type { Workspace } from "../core/workspace";
 import type { Host } from "../host/host";
 import { exportName, standaloneSvg, svgToPng } from "../render/diagramExport";
-import { diagramBackground, renderForExport, setDiagramActions } from "../render/mermaid";
+import { readTokens } from "../render/diagramTheme";
+import { currentMermaidTheme, renderForExport } from "../render/mermaid";
 import { holdOverlay } from "./dialog";
 import type { Layout } from "./layout";
 import { dirName } from "./printing";
@@ -291,7 +294,6 @@ export interface Diagrams {
 
 export function mountDiagrams(d: DiagramDeps): Diagrams {
   const hooks = d.overrides as { nextExportPath?: string | null } | undefined;
-  if (hooks && !("nextExportPath" in hooks)) hooks.nextExportPath = null;
 
   const docOf = (block: HTMLElement): Doc | null => d.ws.docs.find((x) => x.rendered?.el.contains(block)) ?? d.ws.active ?? null;
 
@@ -320,7 +322,7 @@ export function mountDiagrams(d: DiagramDeps): Diagrams {
     if (!target.toLowerCase().endsWith(`.${ext}`)) target += `.${ext}`;
     const name = fileName(target);
     try {
-      const svg = standaloneSvg(await renderForExport(block), diagramBackground());
+      const svg = standaloneSvg(await renderForExport(block), readTokens(currentMermaidTheme(), ["bg"]).bg);
       const bytes = ext === "svg" ? new TextEncoder().encode(svg.xml) : await svgToPng(svg);
       await d.host.writeBytes(target, bytes);
       d.layout.setStatus(`Saved ${name}`);
@@ -331,14 +333,17 @@ export function mountDiagrams(d: DiagramDeps): Diagrams {
   }
 
   const viewer = createDiagramViewer((b, ext) => void exportDiagram(b, ext));
-  setDiagramActions({ open: (b) => viewer.open(b), export: (b, ext) => void exportDiagram(b, ext) });
-  // A double click on a rendered diagram opens the zoom view.
-  document.addEventListener("dblclick", (e) => {
-    const svg = (e.target as Element | null)?.closest?.(".rendered-doc .mermaid-block[data-state='done'] .mermaid-svg");
-    const block = svg?.closest<HTMLElement>(".mermaid-block");
-    if (!block) return;
-    getSelection()?.removeAllRanges();
-    viewer.open(block);
-  });
   return { viewer, export: exportDiagram };
+}
+
+let mounted: Diagrams | null = null;
+/** Opens the zoom view on a diagram; the first call mounts the module with the app's dependencies. */
+export function openDiagram(block: HTMLElement, deps: DiagramDeps): void {
+  mounted ??= mountDiagrams(deps);
+  mounted.viewer.open(block);
+}
+
+/** The mounted handle, once a diagram was opened (tests). */
+export function diagrams(): Diagrams | null {
+  return mounted;
 }
