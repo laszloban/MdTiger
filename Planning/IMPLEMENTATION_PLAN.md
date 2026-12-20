@@ -28,7 +28,7 @@ checked it; then it is committed and pushed.
 | [S09](steps/S09-settings-palette-integration.md) | Settings, command palette, window and default app | Verified | 7e99979 | 8 (S09-01 to S09-08), all decided |
 | [S10](steps/S10-resilience-and-performance.md) | External changes, resilience, performance | Verified | 804737f | 8 (S10-01 to S10-08), all decided |
 | [S11](steps/S11-rendered-find-history-print.md) | Find in Rendered view, link history, print | Verified | ea04267 | 10 (S11-01 to S11-10), all decided |
-| [S12](steps/S12-packaging-and-release.md) | Packaging and release | Verified (manual acceptance 2026-12-20, released as v1.0.0) | 3388b3e | 10 (S12-01 to S12-10); S12-04 (winget identifier) still the owner's call |
+| [S12](steps/S12-packaging-and-release.md) | Packaging and release | Verified (manual acceptance 2026-12-20, released as v1.0.0) | 3388b3e | 10 (S12-01 to S12-10); S12-04 decided 2026-12-20 (`MdTiger.MdTiger`) |
 | [S13](steps/S13-tex-math.md) | TeX math: rendering, autocomplete, help | Done, awaiting verification | | 10 (S13-01 to S13-10) |
 | [S14](steps/S14-rendering-extras.md) | Rendering extras: alerts, Mermaid colours and zoom | Done, awaiting verification | | 5 (S14-01 to S14-05) |
 | [S15](steps/S15-clipboard.md) | Clipboard: rich text in and out, pasted images | Done, awaiting verification | | 12 (S15-01 to S15-12) |
@@ -244,5 +244,5 @@ suites stay Windows-only (they drive WebView2 through its debugging port).
 
 | ID | Issue | Proposal |
 |---|---|---|
-| S19-01 | The package identifier `MdTiger.MdTiger` (publisher "MdTiger contributors") is fixed once the first version is accepted in `microsoft/winget-pkgs` (S12-04). | Owner confirms before publishing 1.1.0. |
+| S19-01 | The package identifier `MdTiger.MdTiger` (publisher "MdTiger contributors") is fixed once the first version is accepted in `microsoft/winget-pkgs` (S12-04). | **Decided (2026-12-20):** the owner keeps `MdTiger.MdTiger`. |
 | S19-02 | The workflow has not run yet: it needs the `WINGET_TOKEN` secret, and it runs only when a non-prerelease release is published. | First run at the 1.1.0 release; or run it by hand for `v1.0.0` with *submit* unticked to check the manifest artifact. |
