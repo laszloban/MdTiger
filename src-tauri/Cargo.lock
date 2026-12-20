@@ -2258,6 +2258,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "objc2-web-kit",
+ "png",
  "serde",
  "serde_json",
  "tauri",

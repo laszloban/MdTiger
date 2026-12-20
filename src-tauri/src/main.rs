@@ -3,6 +3,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod clipboard;
 mod drafts;
 mod export;
 mod files;
@@ -316,6 +317,9 @@ fn main() {
             system::log_dir,
             system::is_debug_build,
             system::clipboard_text,
+            clipboard::clipboard_html,
+            clipboard::clipboard_save_image,
+            clipboard::save_pasted_image,
             log_msg,
             app_ready,
             theme::set_window_theme,
@@ -360,6 +364,9 @@ fn main() {
             system::log_dir,
             system::is_debug_build,
             system::clipboard_text,
+            clipboard::clipboard_html,
+            clipboard::clipboard_save_image,
+            clipboard::save_pasted_image,
             log_msg,
             app_ready,
             theme::set_window_theme,

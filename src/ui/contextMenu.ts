@@ -67,6 +67,8 @@ export function contextEntries(spot: MenuSpot): MenuEntry[][] {
       { id: "paste", label: "Paste", command: "edit.paste" },
       { id: "select-all", label: "Select all", command: "edit.selectAll" },
     ];
+    // With a selection: Copy as rich text (S15, FR-EXPORT-03), right after Copy.
+    if (sel) g.splice(2, 0, { id: "copy-rich", label: "Copy as rich text", command: "edit.copyRich" });
     groups.push(g);
     if (spot.editor.inTable) groups.push([{ id: "standardize-table", label: "Standardize table", command: "table.standardize" }]);
   }
@@ -102,6 +104,8 @@ export interface EditHost {
   hint(text: string): void;
   /** The clipboard text (the shell reads it: a page may not, without a permission prompt). */
   clipboardText(): Promise<string>;
+  /** Pastes the clipboard's image or rich HTML into the editor (S15); false leaves the paste to plain text. */
+  pasteRich?(view: EditorView): Promise<boolean>;
 }
 
 function focused(h: EditHost): Focused {
@@ -134,9 +138,11 @@ export function editActions(h: EditHost) {
       if (f?.kind === "editor") f.view.focus();
       if (f) document.execCommand("copy");
     },
-    async paste(): Promise<void> {
+    /** `plain`: Paste as plain text (no HTML conversion, no image). */
+    async paste(opts: { plain?: boolean } = {}): Promise<void> {
       const f = focused(h);
       if (!f || f.kind === "rendered") return;
+      if (f.kind === "editor" && !opts.plain && h.pasteRich && (await h.pasteRich(f.view))) return;
       let text: string;
       try {
         text = await h.clipboardText();

@@ -5,6 +5,7 @@
 
 import type { Host } from "../host/host";
 import { addChrome, blockCode, copyPlain, flashCopied, Highlighter, onCopyEvent, selectRenderedDocument } from "./code";
+import { clipboardImpl, loadClipboardImpl } from "../clipboard/lazy";
 import { ImageLoader } from "./images";
 import type { MathRenderer } from "./math";
 
@@ -48,8 +49,18 @@ export class RichContent {
     view.onElements = (els) => this.decorate(els);
     const el = view.el;
     el.addEventListener("click", (e) => this.onClick(e));
-    // A selection with formulas copies their TeX (S13); otherwise the code-block rule applies.
-    el.addEventListener("copy", (e) => void (this.mathModule?.onMathCopy(e, el) || onCopyEvent(e, el)));
+    el.addEventListener("copy", (e) => {
+      // A selection with formulas copies their TeX (S13).
+      if (this.mathModule?.onMathCopy(e, el)) return;
+      // A selection inside one code block: plain text only (FR-CODE-08).
+      onCopyEvent(e, el);
+      if (e.defaultPrevented) return;
+      // Anything else: plain text plus clean HTML (S15, FR-EXPORT-03). The cleaner loads lazily (when the app is idle);
+      // a copy before it is there is the browser's own copy.
+      const clip = clipboardImpl();
+      if (clip) clip.copyRenderedRich(e, el, this.d.docPath());
+      else void loadClipboardImpl();
+    });
     el.addEventListener("keydown", (e) => this.onKey(e));
     el.addEventListener("mouseover", (e) => {
       const a = (e.target as Element | null)?.closest?.("a");

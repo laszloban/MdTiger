@@ -63,6 +63,11 @@ export function createTauriHost(): Host {
     stateRead: () => invoke<Record<string, unknown> | null>("state_read"),
     stateWrite: (state) => invoke<void>("state_write", { json: state }),
     clipboardText: () => invoke<string>("clipboard_text"),
+    clipboardHtml: () => invoke<string>("clipboard_html"),
+    clipboardSaveImage: (docPath, stem) => invoke<string | null>("clipboard_save_image", { docPath, stem }),
+    // The bytes go as the raw request body (no JSON array of numbers); the names as percent-encoded headers.
+    saveImage: (docPath, bytes, stem) =>
+      invoke<string>("save_pasted_image", bytes, { headers: { "x-doc-path": encodeURIComponent(docPath), "x-stem": encodeURIComponent(stem) } }),
     isDebugBuild: () => invoke<boolean>("is_debug_build"),
     logDir: () => invoke<string>("log_dir"),
     defaultAppStatus: () => invoke<{ isDefault: boolean; currentProgId: string | null }>("default_app_status"),

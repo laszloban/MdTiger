@@ -89,6 +89,14 @@ export interface Host {
   stateWrite(state: Record<string, unknown>): Promise<void>;
   /** The text on the clipboard (WebView2 would ask the user before a page may read it). */
   clipboardText(): Promise<string>;
+  /** The HTML on the clipboard, "" if there is none (S15, the context menu's Paste; Ctrl+V reads the paste event). */
+  clipboardHtml(): Promise<string>;
+  /** Saves the clipboard's image as `images/<stem>.<ext>` next to the document and resolves to that relative link; null
+   *  when the clipboard holds no image. Windows only: elsewhere always null (Ctrl+V pastes images there). */
+  clipboardSaveImage(docPath: string, stem: string): Promise<string | null>;
+  /** Saves image bytes (from a paste event) as `images/<stem>.<ext>` next to the document, never overwriting a file;
+   *  resolves to the relative link. Rejects with a message if the bytes are not an image or cannot be written. */
+  saveImage(docPath: string, bytes: Uint8Array, stem: string): Promise<string>;
   /** True in a debug build of the shell (Shift+right-click keeps the built-in menu there, for Inspect). */
   isDebugBuild(): Promise<boolean>;
   /** The folder of the log files. */

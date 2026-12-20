@@ -100,6 +100,15 @@ export function createBrowserHost(): Host {
     async clipboardText() {
       return navigator.clipboard.readText();
     },
+    async clipboardHtml() {
+      return "";
+    },
+    async clipboardSaveImage() {
+      return null;
+    },
+    async saveImage() {
+      throw new Error("saving pasted images needs the desktop app");
+    },
     async isDebugBuild() {
       return true;
     },
