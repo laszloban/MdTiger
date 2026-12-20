@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft 0.7 – technology decided (Tauri 2); additions from the spike review (2026-11-25); FR-CODE-09, FR-STYLE-06 and FR-APP-07 added (2026-12-01); FR-EXPORT-04 added (2026-12-02) |
+| **Status** | Draft 0.7 – technology decided (Tauri 2); additions from the spike review (2026-11-25); FR-CODE-09, FR-STYLE-06 and FR-APP-07 added (2026-12-01); FR-EXPORT-04 added (2026-12-02); FR-MD-08 and FR-MD-09 added (2026-12-20) |
 | **Date** | 2026-11-25 |
 | **Predecessor** | An earlier internal study on extending Zettlr (2026-09/10); not included here |
 | **Next step** | Implementation, see [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
@@ -84,6 +84,8 @@ must leave room for it.
 | FR-MD-05 | S | Inline and block HTML that is common in READMEs (`<br>`, `<details>`, `<img>`, comments) renders safely: no script execution. |
 | FR-MD-06 | C | **Inline TeX math, rendered with MathJax** (phase 2; detailed 2026-12-12). `$…$` (inline) and `$$…$$` (display) are rendered with MathJax in Rendered and Split modes, offline (MathJax bundled, no CDN). `\$` and `$` inside code spans and code blocks stay literal. Invalid TeX shows the source with an error marker, never a pop-up (NFR-11). In Source mode the math stays plain text. |
 | FR-MD-07 | C | GitHub alert blocks (`> [!NOTE]`, `> [!WARNING]`, …). |
+| FR-MD-08 | C | **Autocomplete for TeX math** (phase 2, added 2026-12-20). In Source and Split, typing `\` followed by letters inside `$…$` or `$$…$$` opens a list of the common TeX math commands (Greek letters, operators, relations, arrows, functions, accents, fonts, delimiters, structures such as `\frac{}{}` and `\sqrt{}`). Each entry shows the command, a short description and a rendered preview. Commands with arguments insert placeholders that Tab moves between. Outside math nothing pops up. |
+| FR-MD-09 | C | **TeX math help** (phase 2, added 2026-12-20). A help panel, opened from the command palette, the menu and the autocomplete list, explains the commonly used TeX math notation: inline and display math, superscripts and subscripts, fractions, roots, Greek letters, operators, relations, arrows, brackets, functions, accents, fonts, matrices, cases and aligned equations, spacing and text in math. Each entry shows the TeX source, the rendered result and one line of explanation; the list can be filtered, and an entry's source can be copied, or inserted at the cursor in Source and Split. Works offline. |
 
 ### 3.3 Viewing and editing modes (FR-EDIT)
 

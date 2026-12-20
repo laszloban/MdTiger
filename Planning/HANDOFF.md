@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Date** | 2026-12-19 |
-| **State** | S01–S11 verified. **S12 (packaging and release) is implemented, committed and pushed, but not yet verified**: it waits for the owner's manual acceptance (§4) and decisions on its open issues (§3). After that comes the 1.0.0 release (§5). |
+| **State** | **v1.0.0 released 2026-12-20** (S01–S12 verified; the owner ran the manual acceptance on rc.4). **Phase 2 started 2026-12-20:** plan in IMPLEMENTATION_PLAN §9, first step [S13 TeX math](steps/S13-tex-math.md). The sections below describe the state before the release and are kept for reference. |
 | **Purpose** | Lets a team mate (or their Claude Code session) carry on the coordinating role from where the previous session stopped. Replaces the handoff of 2026-12-11. |
 
 Read this file first, then [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)

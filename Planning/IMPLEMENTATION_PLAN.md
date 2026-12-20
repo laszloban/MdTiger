@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Status** | v1.0 – S01–S11 verified; S12 done, awaiting the owner's manual acceptance |
+| **Status** | v1.0 released 2026-12-20 (S01–S12 verified). Phase 2 started 2026-12-20: steps S13–S18 (§9) |
 | **Date** | 2026-11-25 |
 | **Handoff** | [HANDOFF.md](HANDOFF.md): state, decisions, rules and setup for continuing the work (2026-12-19) |
 | **What to build** | [FUNCTIONAL_REQUIREMENTS.md](FUNCTIONAL_REQUIREMENTS.md) (Draft 0.7) |
 | **Technology** | Tauri 2 + one TypeScript front end, decided after the [spike](../spike/RESULTS.md) |
-| **Scope** | Phase 1: every **M** and **S** requirement. **C** items and live preview (phase 2) are out, but NFR-09 keeps live preview possible. |
+| **Scope** | Phase 1 (S01–S12, v1.0): every **M** and **S** requirement. Phase 2 (S13–S18, §9): the **C** items and live preview. |
 
 ## 1. Status
 
@@ -28,7 +28,13 @@ checked it; then it is committed and pushed.
 | [S09](steps/S09-settings-palette-integration.md) | Settings, command palette, window and default app | Verified | 7e99979 | 8 (S09-01 to S09-08), all decided |
 | [S10](steps/S10-resilience-and-performance.md) | External changes, resilience, performance | Verified | 804737f | 8 (S10-01 to S10-08), all decided |
 | [S11](steps/S11-rendered-find-history-print.md) | Find in Rendered view, link history, print | Verified | ea04267 | 10 (S11-01 to S11-10), all decided |
-| [S12](steps/S12-packaging-and-release.md) | Packaging and release | Done, awaiting verification | | 10 (S12-01 to S12-10) |
+| [S12](steps/S12-packaging-and-release.md) | Packaging and release | Verified (manual acceptance 2026-12-20, released as v1.0.0) | 3388b3e | 10 (S12-01 to S12-10); S12-04 (winget identifier) still the owner's call |
+| [S13](steps/S13-tex-math.md) | TeX math: rendering, autocomplete, help | Not started | | |
+| S14 | Rendering extras: alerts, Mermaid colours and zoom | Not started | | |
+| S15 | Clipboard: rich text in and out, pasted images | Not started | | |
+| S16 | HTML export and code-block extras | Not started | | |
+| S17 | Editing extras: table structure, search all tabs, autosave, spelling | Not started | | |
+| S18 | Live preview | Not started | | |
 
 Status values: *Not started* → *In progress* → *Done, awaiting verification*
 → *Verified*. Only the user sets *Verified*.
@@ -210,4 +216,24 @@ Decided or deferred items from the steps land here after each verification.
 | New: formatting toolbar, now Must (FR-EDIT-07) | S07 |
 | NFR-10 sleep, resume, crash | S01 (crash recovery), S10 |
 | NFR-11 no error pop-ups | S01 |
-| Later (C / phase 2) | FR-FILE-09, FR-MD-06 (inline TeX math with MathJax, 2026-12-12), -07, FR-EDIT-04, -09, -12 (paste rich text as Markdown, 2026-12-02), FR-CODE-06, -07, FR-MERMAID-05, FR-TABLE-04, FR-LINK-04, FR-SEARCH-02, FR-EXPORT-02, -03, NFR-07 |
+| Phase 2 (C) | see §9 |
+
+## 9. Phase 2 (started 2026-12-20)
+
+Same protocol (§2), conventions (§3) and testing (§6) as phase 1. The order
+puts what the owner asked for first and live preview last, because it is the
+largest step and builds on all the others. The owner may reorder steps that
+are not started. Step documents are written when a step starts.
+
+| Step | Requirements | Notes |
+|---|---|---|
+| S13 TeX math | FR-MD-06, FR-MD-08, FR-MD-09 | MathJax bundled and loaded lazily, as Mermaid is (NFR-01). |
+| S14 Rendering extras | FR-MD-07, FR-MERMAID-05, FR-NAV-10; Mermaid colours from the theme tokens (S08-07) | |
+| S15 Clipboard | FR-EDIT-12, FR-EXPORT-03, FR-LINK-04 | Code-block content stays plain text (FR-CODE-08). |
+| S16 HTML export and code extras | FR-EXPORT-02, FR-CODE-06, FR-CODE-07 | The HTML export embeds styles, images, diagrams and math. |
+| S17 Editing extras | FR-TABLE-04, FR-SEARCH-02, FR-FILE-09, FR-EDIT-09; "Show in folder" selects the file (S11-02) | |
+| S18 Live preview | FR-EDIT-04 | Uses the room NFR-09 kept. |
+
+NFR-07 (Linux and macOS) was met by the 1.0 release: the release workflow
+builds a universal macOS dmg and a Linux deb and AppImage. The end-to-end
+suites stay Windows-only (they drive WebView2 through its debugging port).
