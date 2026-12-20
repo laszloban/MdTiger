@@ -57,6 +57,7 @@ const SKIP = [
   ".mermaid-print",
   ".mermaid-error",
   ".image-label",
+  ".markdown-alert-title",
   // The source of a rendered diagram is hidden until the reader toggles it.
   '.mermaid-block[data-state="done"]:not([data-show="source"]) pre',
 ].join(",");

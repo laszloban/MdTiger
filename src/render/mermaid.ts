@@ -3,8 +3,13 @@
 // never at startup. Diagrams render one after the other (Mermaid keeps global
 // state while it renders), and the SVG is cached by source text and theme so an
 // incremental re-render of the rest of the document does not redo it.
+//
+// S14: the colours come from the app's colour tokens (Mermaid's `base` theme, diagramTheme.ts); the chrome has Zoom,
+// a Zoom button (and a double click on the diagram) that loads the zoom view, src/ui/diagramViewer.ts, on first use;
+// SVG and PNG export are in that view. Little of this is in the entry chunk (tools/check-bundle.mjs).
 
 import { blockCode, copyPlain, flashCopied, NEAR_VIEWPORT_PX } from "./code";
+import type { DiagramTheme } from "./diagramTheme";
 
 type MermaidApi = typeof import("mermaid").default;
 
@@ -13,22 +18,33 @@ let initializedTheme: string | null = null;
 let loaded = false;
 let counter = 0;
 
-/** The Mermaid theme to render with. S08 replaces this to follow the app theme. */
-let themeSource: () => string = () => "default";
+/** The app theme to render with: main.ts sets the source to follow the app theme (S08). */
+let themeSource: () => DiagramTheme = () => "light";
 
-export function currentMermaidTheme(): string {
+export function currentMermaidTheme(): DiagramTheme {
   return themeSource();
 }
 
 /** S08 sets where the theme comes from; it also re-renders open diagrams (`MermaidRenderer.rerenderAll`). */
-export function setMermaidThemeSource(fn: () => string): void {
+export function setMermaidThemeSource(fn: () => DiagramTheme): void {
   themeSource = fn;
 }
+
+/** What the zoom view needs from the app (S14): main.ts sets it; the view module is loaded on the first Zoom click. */
+let diagramDeps: object | null = null;
+export function setDiagramDeps(d: object): void {
+  diagramDeps = d;
+}
+const openDiagram = (block: HTMLElement) => void import("../ui/diagramViewer").then((m) => m.openDiagram(block, diagramDeps as never));
 
 /** Whether the Mermaid bundle has been requested (tests check it stays false for documents without diagrams). */
 export function mermaidLoaded(): boolean {
   return loaded;
 }
+
+// The token-to-Mermaid mapping is only needed once a diagram is rendered: it comes with Mermaid, not in the entry chunk.
+let themeModule: Promise<typeof import("./diagramTheme")> | null = null;
+const loadTheme = () => (themeModule ??= import("./diagramTheme"));
 
 function loadMermaid(): Promise<MermaidApi> {
   loaded = true;
@@ -38,10 +54,10 @@ function loadMermaid(): Promise<MermaidApi> {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-// SVG by theme and source. Bounded: a long session with many edited diagrams must not grow without limit.
+// SVG by configuration (theme, its colours, label kind) and source. Bounded: a long session with many edited diagrams must not grow without limit.
 const CACHE_MAX = 200;
 const cache = new Map<string, string>();
-const cacheKey = (theme: string, source: string) => `${theme}\u0000${source}`;
+const cacheKey = (config: string, source: string) => `${config}\u0000${source}`;
 function cachePut(key: string, svg: string): void {
   cache.delete(key);
   cache.set(key, svg);
@@ -50,20 +66,23 @@ function cachePut(key: string, svg: string): void {
 
 let chain: Promise<unknown> = Promise.resolve();
 
-/** Renders `source` to an SVG string, or throws Mermaid's syntax error. */
-async function renderSvg(source: string, theme: string): Promise<string> {
-  const hit = cache.get(cacheKey(theme, source));
+/** Renders `source` to an SVG string, or throws Mermaid's syntax error. `htmlLabels: false` gives plain SVG text (S14 export). */
+async function renderSvg(source: string, theme: DiagramTheme, htmlLabels = true): Promise<string> {
+  // The token values are part of the key: a custom style that changes a token is picked up at the next theme change.
+  const config = (await loadTheme()).mermaidConfig(theme, htmlLabels);
+  const key = JSON.stringify(config);
+  const hit = cache.get(cacheKey(key, source));
   if (hit !== undefined) return hit;
   const run = async () => {
     const mermaid = await loadMermaid();
-    if (initializedTheme !== theme) {
-      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: theme as never, suppressErrorRendering: true });
-      initializedTheme = theme;
+    if (initializedTheme !== key) {
+      mermaid.initialize(config as never);
+      initializedTheme = key;
     }
     const id = `mmd-${++counter}`;
     try {
       const { svg } = await mermaid.render(id, source);
-      cachePut(cacheKey(theme, source), svg);
+      cachePut(cacheKey(key, source), svg);
       return svg;
     } finally {
       // Mermaid can leave its temporary element in <body> when a render fails.
@@ -76,7 +95,13 @@ async function renderSvg(source: string, theme: string): Promise<string> {
   return result;
 }
 
-/** Adds the toolbar (toggle, copy, label) and the diagram and error areas to a `.mermaid-block`. Idempotent. */
+/** The diagram of a block rendered again for a file (S14): plain SVG text labels, the theme on screen. Rejects when the
+ *  source does not render. */
+export function renderForExport(block: HTMLElement): Promise<string> {
+  return renderSvg(blockCode(block), currentMermaidTheme(), false);
+}
+
+/** Adds the toolbar (toggle, zoom, copy, label) and the diagram and error areas to a `.mermaid-block`. Idempotent. */
 export function addMermaidChrome(block: HTMLElement): void {
   if (block.dataset.chrome) return;
   block.dataset.chrome = "1";
@@ -96,12 +121,21 @@ export function addMermaidChrome(block: HTMLElement): void {
   const label = document.createElement("span");
   label.className = "code-lang";
   label.textContent = "mermaid";
-  chrome.append(toggle, copy, label);
+  const zoom = document.createElement("button");
+  zoom.type = "button";
+  zoom.className = "mermaid-action mermaid-zoom";
+  zoom.textContent = "Zoom";
+  zoom.title = "Zoom, pan and export the diagram";
+  chrome.append(toggle, zoom, copy, label);
   const error = document.createElement("div");
   error.className = "mermaid-error";
   error.hidden = true;
   const diagram = document.createElement("div");
   diagram.className = "mermaid-svg";
+  diagram.ondblclick = () => {
+    getSelection()?.removeAllRanges();
+    if (block.dataset.state === "done") openDiagram(block);
+  };
   block.prepend(chrome, error, diagram);
 }
 
@@ -129,6 +163,10 @@ export function onMermaidClick(target: Element): boolean {
   }
   if (btn.classList.contains("copy-btn")) {
     void copyPlain(blockCode(block)).then(() => flashCopied(btn));
+    return true;
+  }
+  if (btn.classList.contains("mermaid-zoom")) {
+    openDiagram(block);
     return true;
   }
   return false;
@@ -208,7 +246,7 @@ export class MermaidRenderer {
       b.querySelector(":scope > .mermaid-print")?.remove();
       if (!light || b.dataset.state !== "done") continue;
       try {
-        const svg = await renderSvg(blockCode(b), "default");
+        const svg = await renderSvg(blockCode(b), "light");
         const copy = document.createElement("div");
         copy.className = "mermaid-print";
         copy.innerHTML = svg;
