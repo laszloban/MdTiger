@@ -354,7 +354,7 @@ export function mountSettingsPanel(deps: SettingsPanelDeps): SettingsPanel {
       row(
         "Spell checking",
         checkbox("set-spellcheck", "editor.spellcheck"),
-        "Underlines misspelled words in Source and Split, with the system's dictionaries (English, Hungarian and the other languages set up in the system). Code and links are not checked.",
+        "With the system's dictionaries (English, Hungarian, ...). Code is not checked.",
       ),
     );
   }
@@ -369,7 +369,7 @@ export function mountSettingsPanel(deps: SettingsPanelDeps): SettingsPanel {
           { value: "delay", label: "After a pause in typing" },
           { value: "focus", label: "When leaving the tab or the window" },
         ]),
-        "Saves documents that already have a file. Untitled documents, and documents changed or deleted on disk, are never saved on their own.",
+        "Only documents that have a file and no conflict on disk.",
       ),
     );
     sec.append(row("Autosave pause (s)", numberInput("set-autosave-delay", "autosave.delay", 1, 600)));

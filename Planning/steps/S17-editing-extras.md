@@ -53,10 +53,9 @@ byte for byte.
 | `table.alignLeft` / `Center` / `Right` / `None` | Align column … | Rewrites the delimiter cell (`:---`, `:---:`, `---:`, `---`). |
 
 The column under the cursor is the number of unescaped pipes before it (the
-leading pipe not counted), clamped to the table's columns. The commands live
-in `FORMAT_COMMANDS` with a `when` check (cursor in a table), so they follow
-the same rules as the other formatting commands: not in Rendered mode
-(OI-02), not inside code, greyed in the palette with a reason. No default
+leading pipe not counted), clamped to the table's columns. The commands are
+registered with the formatting commands and follow their rules: not in
+Rendered mode (OI-02), not inside code, and greyed outside a table. No default
 shortcuts (the free chords are taken or need AltGr on the owner's layout;
 the user can bind them in Settings).
 
@@ -193,7 +192,7 @@ session needs to know:
   `tests/e2e/s17-editing-extras.test.mjs`. Changed, each in a small, local
   place: `tables.ts` (`parseGrid` / `formatGrid` factored out of
   `standardizeLines`, same output), `formatCommands.ts` (the twelve table
-  commands, `FormatDef.why`), `formatToolbar.ts` (structure rows),
+  commands), `formatToolbar.ts` (structure rows),
   `contextMenu.ts`, `findBar.ts` (toggle, list, `refreshAll`), `createEditor.ts`
   (one compartment), `settings.ts`, `settingsPanel.ts`, `printing.ts`, the host
   files, `main.ts` (wiring only), `base.css` (one block next to the find bar's
@@ -206,9 +205,9 @@ session needs to know:
   `table.colLeft`, `table.colRight`, `table.deleteCol`, `table.moveColLeft`,
   `table.moveColRight`, `table.alignLeft` / `Center` / `Right` / `None` (no
   shortcuts); `find.allTabs` (Ctrl+Shift+F); `file.showInFolder` (File menu
-  and palette). `FormatDef.why(state)` greys a formatting command and gives the
-  palette its reason; the table commands use it ("Put the cursor in a table
-  first", "The header row cannot be deleted", …).
+  and palette). The table commands are greyed outside a table; the palette
+  then shows the generic "Not available now" (a detailed reason would need
+  the lazy module at startup).
 - **Table edits** write the table back in the standardized form, like
   Standardize table: the first structural edit of a ragged table also aligns
   it. The structure rows appear in the toolbar's table menu only while the
@@ -250,10 +249,26 @@ session needs to know:
   Standardize table and walks seven rows down instead of three. The README's
   shortcut table got the Ctrl+Shift+F row by hand (`tools/shortcuts-md.mjs`
   needs the Windows exe; run it with `--check` on Windows).
-- **Tests run here (macOS):** `npm run typecheck` clean; Vitest 478 of 478
-  (40 files; 33 new tests); `cargo test` 53 of 53; `tauri build --no-bundle`
-  and `tools/check-bundle.mjs` (startup JavaScript 853,941 bytes against a
-  budget of 940,000). The end-to-end suites, the new one included, run only
+- **Startup bundle (second round, after S13 merged).** Everything that only
+  runs on a command or a setting loads with `import()`: `tableEdit.ts` (the
+  edits, and the toolbar's structure rows, which are filled in when the
+  module arrives), `ui/findAll.ts` + `editor/findAll.ts` (search, list and its
+  keys), `core/autosave.ts` (loaded when `autosave` is not `"off"`; its
+  wiring is `autosaveFor(ws, settings)`), `editor/spelling.ts` (loaded when
+  `editor.spellcheck` is on; new tabs get it through `ws.onChange`). Only the
+  command list, the settings, the find-bar toggle and the panel rows stay at
+  startup. **Lesson:** a lazily loaded module must not import an app module
+  that lives in the entry chunk. `spelling.ts` importing `spellSlot` from
+  `createEditor.ts` made rolldown move about 10 kB of shared library code
+  (`@lezer/lr`) into the entry, even though S17's own code there was about
+  5 kB. The compartment is now passed in as a parameter. The entry chunk's
+  size depends on rolldown's grouping as much as on the code, so measure with
+  `tools/check-bundle.mjs` and attribute it with source maps before guessing.
+  Measured: entry 490,118 bytes (+4,991 over the S13 baseline of 485,127),
+  startup JavaScript 851,401 bytes.
+- **Tests run here (macOS):** `npm run typecheck` clean; Vitest 529 of 529
+  after the S13 merge (44 files); `cargo test` 53 of 53; `vite build` and
+  `tools/check-bundle.mjs` pass. The end-to-end suites, the new one included, run only
   on Windows and **were not run**. The table menu, the all-tabs list, picking
   a row, autosave and the spell-check attribute were also tried by hand in the
   Vite dev build (browser host).

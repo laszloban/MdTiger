@@ -7,7 +7,7 @@
 
 import { syntaxTree } from "@codemirror/language";
 import { RangeSetBuilder, type Extension } from "@codemirror/state";
-import { spellSlot } from "./createEditor";
+import type { Compartment } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 
 /** Syntax nodes whose text is not prose. */
@@ -49,8 +49,10 @@ function spelling(on: boolean): Extension {
   return on ? [EditorView.contentAttributes.of({ spellcheck: "true", autocorrect: "off", autocapitalize: "off" }), codeNotChecked] : [];
 }
 
-/** Switches spell checking in a live editor (`editor.spellcheck`; the app does it for every open tab and each new one). */
-export function setSpellcheck(view: EditorView, on: boolean): void {
+/** Switches spell checking in a live editor (`editor.spellcheck`; the app does it for every open tab and each new one).
+ *  `spellSlot` is createEditor's compartment, passed in: importing it from there would make the bundler pull shared
+ *  library code into the startup chunk (S17, about 10 kB). */
+export function setSpellcheck(view: EditorView, on: boolean, spellSlot: Compartment): void {
   const now = spellSlot.get(view.state);
   if ((Array.isArray(now) && now.length > 0) === on) return; // already so: no transaction on every tab change
   view.dispatch({ effects: spellSlot.reconfigure(spelling(on)) });

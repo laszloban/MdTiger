@@ -95,8 +95,9 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
   const prevBtn = iconButton("find-prev", "Previous match (Shift+F3)", ChevronUp);
   const nextBtn = iconButton("find-next", "Next match (F3)", ChevronDown);
   const closeBtn = iconButton("find-close", "Close (Esc)", X);
-  const allBtn = iconButton("find-all-tabs", "Search all open tabs", Files, true);
-  shortcutTitle(allBtn, "Search all open tabs", "find.allTabs");
+  const allLabel = "Search all open tabs";
+  const allBtn = iconButton("find-all-tabs", allLabel, Files, true);
+  shortcutTitle(allBtn, allLabel, "find.allTabs");
   const row1 = document.createElement("div");
   row1.className = "find-row";
   row1.append(toggleReplace, search, caseBtn, wordBtn, regexBtn, ...(ctx.allTabs ? [allBtn] : []), count, prevBtn, nextBtn, closeBtn);

@@ -12,7 +12,8 @@
 
 import type { Text } from "@codemirror/state";
 import type { Doc } from "./doc";
-import type { AutosaveSetting, Settings } from "./settings";
+import type { AutosaveSetting, Settings, SettingsStore } from "./settings";
+import type { Workspace } from "./workspace";
 
 export interface AutosaveDeps {
   docs(): readonly Doc[];
@@ -121,4 +122,17 @@ export class Autosave {
   get pending(): string[] {
     return [...this.timers.keys()];
   }
+}
+
+/** The app's autosave: the workspace's tabs, the settings and the window's blur (the wiring lives here, not in the startup bundle). */
+export function autosaveFor(ws: Workspace, settings: SettingsStore): Autosave {
+  return new Autosave({
+    docs: () => ws.docs,
+    activeId: () => ws.activeId,
+    onChange: (cb) => ws.onChange(cb),
+    save: (d) => ws.save(d),
+    setting: (k) => settings.get(k),
+    onSetting: (k, cb) => void settings.onChange(k, cb),
+    onWindowBlur: (cb) => window.addEventListener("blur", cb),
+  });
 }

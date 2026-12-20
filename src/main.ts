@@ -19,7 +19,7 @@ import { RenderedFindBackend } from "./render/findRendered";
 import { FindRouter, type FindSide } from "./ui/findRouter";
 import { NavHistory, type NavEntry } from "./core/history";
 import { mountPrinting } from "./ui/printing";
-import { setLineNumbers } from "./editor/createEditor";
+import { setLineNumbers, spellSlot } from "./editor/createEditor";
 import { applyFormat, FORMAT_COMMANDS, type FormatHost, registerFormatCommands } from "./editor/formatCommands";
 import { codeBlocker } from "./editor/formatting";
 import { insertTable } from "./editor/tables";
@@ -223,18 +223,7 @@ async function main(): Promise<void> {
   let autosave: Promise<unknown> | null = null;
   const startAutosave = () => {
     if (autosave || settings.get("autosave") === "off") return;
-    autosave = import("./core/autosave").then(
-      ({ Autosave }) =>
-        new Autosave({
-          docs: () => ws.docs,
-          activeId: () => ws.activeId,
-          onChange: (cb) => ws.onChange(cb),
-          save: (d) => ws.save(d),
-          setting: (k) => settings.get(k),
-          onSetting: (k, cb) => void settings.onChange(k, cb),
-          onWindowBlur: (cb) => window.addEventListener("blur", cb),
-        }),
-    );
+    autosave = import("./core/autosave").then(({ autosaveFor }) => autosaveFor(ws, settings));
   };
   startAutosave();
   settings.onChange("autosave", startAutosave);
@@ -245,7 +234,7 @@ async function main(): Promise<void> {
     if (!on && !spelling) return;
     spelling = true;
     void import("./editor/spelling").then(({ setSpellcheck }) => {
-      for (const d of ws.docs) setSpellcheck(d.view, settings.get("editor.spellcheck"));
+      for (const d of ws.docs) setSpellcheck(d.view, settings.get("editor.spellcheck"), spellSlot);
     });
   };
   applySpelling();
@@ -278,10 +267,9 @@ async function main(): Promise<void> {
     id: "file.showInFolder",
     label: "Show in folder",
     enabled: () => hasDoc() && !!ws.active?.path,
-    whyDisabled: () => (!ws.active ? "Open a document first" : "Save the document first"),
     run: () => {
       const p = ws.active?.path;
-      if (p) void opener.revealPath(p).catch((e) => (log.warn(`cannot show ${p} in its folder: ${e}`), layout.setStatus("Cannot show the file in its folder")));
+      if (p) void opener.revealPath(p).catch((e) => log.warn(`reveal ${p}: ${e}`));
     },
   });
   commands.register({ id: "tab.close", label: "Close tab", shortcut: "Mod-w", altShortcuts: ["Mod-F4"], enabled: hasDoc, run: () => void ws.closeActive() });
@@ -355,7 +343,7 @@ async function main(): Promise<void> {
           await frames(2); // the tab switch restores its own scroll position in the next frame: jump after it
         }
         if (switching || farJump(d, from)) pushNav(before);
-        d.view.dispatch({ selection: { anchor: from, head: Math.min(to, d.view.state.doc.length) } });
+        if (to <= d.view.state.doc.length) d.view.dispatch({ selection: { anchor: from, head: to } }); // the text may have changed since the search
         panes?.jumpTo(d, from, { flash: true });
       },
     },
