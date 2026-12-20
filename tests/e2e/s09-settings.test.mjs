@@ -546,7 +546,8 @@ describe("S09 settings, palette and integration", () => {
     await app.waitFor(`!!document.getElementById('context-menu')`);
     assert.equal(await E(app, `${ws}.active.view.state.selection.main.head`) > pos, true, "the cursor moved to the click");
     const labels = await E(app, `[...document.querySelectorAll('#context-menu .ctx-item')].map((b) => b.querySelector('.menu-label').textContent + (b.disabled ? ' (off)' : ''))`);
-    assert.deepEqual(labels, ["Cut (off)", "Copy (off)", "Paste", "Select all", "Standardize table"]);
+    // S17 added the row and column edits before Standardize table.
+    assert.deepEqual(labels, ["Cut (off)", "Copy (off)", "Paste", "Select all", "Insert row below", "Insert column right", "Delete row", "Delete column", "Standardize table"]);
     // Escape closes it and the focus is in the editor again.
     await app.key("Escape");
     await app.waitFor(`!document.getElementById('context-menu')`);
@@ -554,10 +555,9 @@ describe("S09 settings, palette and integration", () => {
     // Keyboard: Shift+F10 opens it at the cursor; Down + Enter chooses.
     await app.key("Shift+F10");
     await app.waitFor(`!!document.getElementById('context-menu')`);
-    // The enabled entries are Paste, Select all and Standardize table: the third is the last.
-    await app.key("ArrowDown");
-    await app.key("ArrowDown");
-    await app.key("ArrowDown");
+    // The enabled entries are Paste, Select all, the four table edits and Standardize table: the seventh is the last.
+    for (let i = 0; i < 7; i++) await app.key("ArrowDown");
+    assert.equal(await E(app, `document.querySelector("#context-menu .ctx-item.active")?.id`), "ctx-standardize-table");
     await app.key("Enter");
     await app.waitFor(`${ws}.active.text !== ${JSON.stringify(before)}`);
     assert.ok(!(await exists(app, "#context-menu")));

@@ -21,6 +21,8 @@ export interface PrintDeps {
   isDark(): boolean;
   /** Opens a file or folder with the OS (a recorder in test mode). */
   openPath(path: string): Promise<void>;
+  /** Shows a file in the file manager, selected (a recorder in test mode; S17, S11-02). */
+  revealPath(path: string): Promise<void>;
   /** Test hook: the path the save dialog would have returned. */
   overrides?: { nextPdfPath: string | null; nextHtmlPath?: string | null };
 }

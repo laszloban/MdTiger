@@ -690,6 +690,69 @@ textarea {
 .dock-hint {
   color: var(--fg-muted);
 }
+/* Search all open tabs (S17): the result list under the find row. */
+.find-all-results {
+  max-height: 40vh;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
+}
+.find-all-results[hidden] {
+  display: none;
+}
+.find-all-summary {
+  color: var(--fg-muted);
+  padding: 2px 6px;
+}
+.find-all-title {
+  display: flex;
+  gap: 8px;
+  padding: 4px 6px 2px;
+  font-weight: 600;
+}
+.find-all-group.active .find-all-title {
+  color: var(--accent-text);
+}
+.find-all-count {
+  color: var(--fg-muted);
+  font-weight: normal;
+}
+.find-all-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 6px 2px 18px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.find-all-row:hover,
+.find-all-row:focus-visible {
+  background: var(--bg-hover);
+}
+.find-all-row:focus-visible {
+  outline: 1px solid var(--focus-ring);
+}
+.find-all-line {
+  min-width: 40px;
+  color: var(--fg-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.find-all-text {
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+}
+.find-all-hit {
+  background: var(--bg-find-match);
+  border-radius: 2px;
+}
 
 /* ---------------------------------------------------------------- S04 */
 :root {
@@ -1330,6 +1393,11 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+/* The alignment the column under the cursor has now (S17). */
+.fmt-menu .menu-item.fmt-current {
+  color: var(--accent-text);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .tp {
   padding: 6px 8px 8px;

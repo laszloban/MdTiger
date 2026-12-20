@@ -20,6 +20,9 @@ export interface EditorOptions {
   livePreview: boolean;
 }
 
+/** Spell checking (S17): filled by spelling.ts, which loads only when it is switched on. */
+export const spellSlot = new Compartment();
+
 /** Line numbers can be switched on and off in a live editor (the settings panel does). */
 const lineNumberSlot = new Compartment();
 
@@ -89,6 +92,7 @@ export function createEditorState(
       fenceLanguageSupport(),
       lineNumberSlot.of(options.lineNumbers ? lineNumbers() : []),
       options.livePreview ? livePreview((u) => u) : [],
+      spellSlot.of([]),
       ...extra,
     ],
   });

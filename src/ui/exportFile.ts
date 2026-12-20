@@ -81,6 +81,7 @@ export async function exportFile(kind: ExportKind, d: PrintDeps, prepare: (doc: 
   const path = target;
   d.layout.notify(msg, [
     { label: "Open", run: () => void d.openPath(path).catch((e) => log.warn(`cannot open ${path}: ${e}`)) },
-    ...(dir ? [{ label: "Show in folder", run: () => void d.openPath(dir).catch((e) => log.warn(`cannot open ${dir}: ${e}`)) }] : []),
+    // Selects the file in its folder (S17, S11-02).
+    ...(dir ? [{ label: "Show in folder", run: () => void d.revealPath(path).catch((e) => log.warn(`cannot show ${path} in its folder: ${e}`)) }] : []),
   ]);
 }
