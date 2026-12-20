@@ -1,5 +1,5 @@
 // Paste (S15): HTML on the clipboard becomes Markdown (FR-EDIT-12), an image is saved next to the document and linked
-// (FR-LINK-04). Everything else is CodeMirror's own plain-text paste, unchanged.
+// (FR-LINK-04). Everything else is CodeMirror's own plain-text paste, unchanged. Loaded lazily (lazy.ts).
 
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
@@ -72,14 +72,8 @@ export function imageStem(now = new Date()): string {
 /** The Markdown for an image saved at `rel` (relative to the document). */
 export const imageMarkdown = (rel: string) => `![](${/[\s()<>]/.test(rel) ? `<${rel}>` : rel})`;
 
-/** The first image file of a paste event's data, if any. */
-export function imageFileOf(data: DataTransfer): File | null {
-  for (const item of Array.from(data.items ?? [])) {
-    if (item.kind === "file" && item.type.startsWith("image/")) {
-      const f = item.getAsFile();
-      if (f) return f;
-    }
-  }
-  for (const f of Array.from(data.files ?? [])) if (f.type.startsWith("image/")) return f;
-  return null;
+/** Pastes plain text as CodeMirror would (used when the listener had to cancel the paste before it knew). */
+export function insertPlain(view: EditorView, text: string): void {
+  const state = view.state;
+  view.dispatch({ ...state.replaceSelection(state.toText(text.split(/\r\n?|\n/).join(state.lineBreak))), userEvent: "input.paste", scrollIntoView: true });
 }

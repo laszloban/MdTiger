@@ -7,6 +7,7 @@ import { EditorView } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
 import { createEditorState } from "../editor/createEditor";
 import { mountClipboard } from "./clipboard";
+import { forgetClipboardImplForTests, loadClipboardImpl } from "./lazy";
 import { decidePaste, imageMarkdown, imageStem, inLiteralContext, insertPasted, isInline } from "./paste";
 
 function editor(doc: string, cursor = doc.indexOf("|"), sep: "\n" | "\r\n" = "\n") {
@@ -106,7 +107,9 @@ function pasteEvent(data: { text?: string; html?: string; image?: File }): Event
 }
 
 describe("mountClipboard: the paste listener", () => {
-  function setup(path: string | null = "/docs/a.md") {
+  async function setup(path: string | null = "/docs/a.md", loaded = true) {
+    forgetClipboardImplForTests();
+    if (loaded) await loadClipboardImpl();
     const v = editor("start |end");
     const saved: { path: string; stem: string; size: number }[] = [];
     const hints: string[] = [];
@@ -128,8 +131,8 @@ describe("mountClipboard: the paste listener", () => {
     return { v, saved, hints, clip };
   }
 
-  it("converts rich HTML and leaves plain text to CodeMirror", () => {
-    const { v, clip } = setup();
+  it("converts rich HTML and leaves plain text to CodeMirror", async () => {
+    const { v, clip } = await setup();
     const e = pasteEvent({ text: "bold", html: "<b>bold</b>" });
     v.contentDOM.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(true);
@@ -142,7 +145,7 @@ describe("mountClipboard: the paste listener", () => {
   });
 
   it("saves an image next to the document and links it", async () => {
-    const { v, saved, hints, clip } = setup();
+    const { v, saved, hints, clip } = await setup();
     const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "image.png", { type: "image/png" });
     v.contentDOM.dispatchEvent(pasteEvent({ image: file }));
     await new Promise((r) => setTimeout(r, 20));
@@ -152,13 +155,32 @@ describe("mountClipboard: the paste listener", () => {
     clip.dispose();
   });
 
-  it("an untitled document gets a hint, nothing is saved", () => {
-    const { v, saved, hints, clip } = setup(null);
+  it("an untitled document gets a hint, nothing is saved", async () => {
+    const { v, saved, hints, clip } = await setup(null);
     const file = new File([new Uint8Array([1])], "image.png", { type: "image/png" });
     v.contentDOM.dispatchEvent(pasteEvent({ image: file }));
     expect(saved).toEqual([]);
     expect(hints).toEqual(["Save the document first to paste an image"]);
     expect(v.state.doc.toString()).toBe("start end");
+    clip.dispose();
+  });
+
+  it("before the clipboard code is loaded, the paste is cancelled at once and finished once it is there", async () => {
+    const { v, clip } = await setup("/docs/a.md", false);
+    const rich = pasteEvent({ text: "bold", html: "<b>bold</b>" });
+    v.contentDOM.dispatchEvent(rich);
+    expect(rich.defaultPrevented).toBe(true);
+    await loadClipboardImpl();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(v.state.doc.toString()).toBe("start **bold**end");
+    // Colour-only HTML: cancelled too (the converter decides), then pasted as plain text.
+    forgetClipboardImplForTests();
+    const plainish = pasteEvent({ text: "x(1)", html: '<span style="color:red">x(1)</span>' });
+    v.contentDOM.dispatchEvent(plainish);
+    expect(plainish.defaultPrevented).toBe(true);
+    await loadClipboardImpl();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(v.state.doc.toString()).toBe("start **bold**x(1)end");
     clip.dispose();
   });
 });

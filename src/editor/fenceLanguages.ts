@@ -8,6 +8,7 @@ import { languages } from "@codemirror/language-data";
 import { type EditorState, type Extension, Prec } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { fuzzyBest } from "../core/fuzzy";
+import { mathCompletionSource } from "./mathCompletion";
 
 // ------------------------------------------------------------ resolving a tag
 
@@ -198,7 +199,8 @@ const unknownLanguagePlugin = ViewPlugin.fromClass(
 /** The list (opens by typing after an opening fence, Ctrl+Space reopens it, Enter or Tab accepts) and the marker for unknown tags. */
 export function fenceLanguageSupport(): Extension {
   return [
-    autocompletion({ override: [fenceCompletionSource], icons: false, maxRenderedOptions: 60 }),
+    // The TeX commands inside math share the one list (S13, FR-MD-08).
+    autocompletion({ override: [fenceCompletionSource, mathCompletionSource], icons: false, maxRenderedOptions: 60 }),
     // Tab accepts too; with no list open it falls through to the list indent keys.
     Prec.highest(keymap.of([{ key: "Tab", run: acceptCompletion }])),
     unknownLanguagePlugin,

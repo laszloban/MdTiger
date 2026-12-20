@@ -3,7 +3,8 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from "vitest";
-import { markdownToClipboardHtml } from "./clipboard";
+import { markdownToClipboardHtml } from "./actions";
+import { renderMarkdown } from "./clipboard";
 import { cleanHtml, fileUrlOf, imageUrlFor, selectionFragment } from "./copyRich";
 import { htmlToMarkdown } from "./htmlToMarkdown";
 
@@ -79,7 +80,7 @@ describe("selectionFragment", () => {
 describe("markdownToClipboardHtml", () => {
   it("renders the Markdown and cleans it; the result converts back", () => {
     const md = "# Head\n\nSome **bold** and a [link](https://e.com).\n\n- one\n- two\n\n```js\nlet x = 1;\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
-    const html = markdownToClipboardHtml(md, null);
+    const html = markdownToClipboardHtml(renderMarkdown, md, null);
     expect(html).toContain("<h1>Head</h1>");
     expect(html).toContain('<a href="https://e.com">link</a>');
     expect(html).toContain(">let x = 1;</pre>");
