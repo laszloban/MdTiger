@@ -126,6 +126,7 @@ defaults. There are no Ctrl+Alt shortcuts (that is AltGr on many layouts).
 | Shortcut | Action |
 |---|---|
 | `Ctrl+F` | Find |
+| `Ctrl+Shift+F` | Find in all tabs |
 | `Ctrl+H` | Replace |
 | `F3` | Find next |
 | `Shift+F3` | Find previous |

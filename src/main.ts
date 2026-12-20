@@ -21,7 +21,7 @@ import { RenderedFindBackend } from "./render/findRendered";
 import { FindRouter, type FindSide } from "./ui/findRouter";
 import { NavHistory, type NavEntry } from "./core/history";
 import { mountPrinting } from "./ui/printing";
-import { setLineNumbers } from "./editor/createEditor";
+import { setLineNumbers, spellSlot } from "./editor/createEditor";
 import { applyFormat, FORMAT_COMMANDS, type FormatHost, registerFormatCommands } from "./editor/formatCommands";
 import { codeBlocker } from "./editor/formatting";
 import { insertTable } from "./editor/tables";
@@ -89,11 +89,12 @@ async function main(): Promise<void> {
   const overrides = testMode ? { nextPickPath: null as string[] | null, nextSavePath: null as string | null, nextPdfPath: null as string | null } : undefined;
 
   // Opening links (S05). In test mode the opener is replaced by a recorder, so no browser or app starts.
-  const opened: { kind: "url" | "path"; target: string }[] = [];
+  const opened: { kind: "url" | "path" | "reveal"; target: string }[] = [];
   const opener = testMode
     ? {
         openUrl: async (target: string) => void opened.push({ kind: "url", target }),
         openPath: async (target: string) => void opened.push({ kind: "path", target }),
+        revealPath: async (target: string) => void opened.push({ kind: "reveal", target }),
       }
     : host;
   let panes: Panes | null = null;
@@ -221,6 +222,27 @@ async function main(): Promise<void> {
 
   mountTabs(layout.tabs, ws);
   mountViews(layout, ws, host);
+  // Autosave (S17, FR-FILE-09), off by default: its code loads when it is switched on.
+  let autosave: Promise<unknown> | null = null;
+  const startAutosave = () => {
+    if (autosave || settings.get("autosave") === "off") return;
+    autosave = import("./core/autosave").then(({ autosaveFor }) => autosaveFor(ws, settings));
+  };
+  startAutosave();
+  settings.onChange("autosave", startAutosave);
+  // Spell checking (S17, FR-EDIT-09), off by default: its code loads when it is switched on; new tabs get it as they open.
+  let spelling = false;
+  const applySpelling = () => {
+    const on = settings.get("editor.spellcheck");
+    if (!on && !spelling) return;
+    spelling = true;
+    void import("./editor/spelling").then(({ setSpellcheck }) => {
+      for (const d of ws.docs) setSpellcheck(d.view, settings.get("editor.spellcheck"), spellSlot);
+    });
+  };
+  applySpelling();
+  ws.onChange(applySpelling);
+  settings.onChange("editor.spellcheck", applySpelling);
 
   // ---- commands (a dialog freezes them all: they are disabled while it shows)
   const idle = () => !isDialogOpen();
@@ -238,12 +260,23 @@ async function main(): Promise<void> {
     layout,
     isDark: () => theme.effective() === "dark",
     openPath: (p) => opener.openPath(p),
+    revealPath: (p) => opener.revealPath(p),
     overrides,
   });
   commands.register({ id: "file.print", label: "Print…", shortcut: "Mod-p", enabled: hasDoc, run: () => printing.print() });
   // ---- one diagram: zoom view and SVG / PNG export (S14)
   setDiagramDeps({ host, ws, layout, overrides });
   commands.register({ id: "file.exportPdf", label: "Export to PDF…", enabled: hasDoc, run: () => printing.exportPdf() });
+  // Shows the saved file of the active tab in the file manager, selected (S17, S11-02).
+  commands.register({
+    id: "file.showInFolder",
+    label: "Show in folder",
+    enabled: () => hasDoc() && !!ws.active?.path,
+    run: () => {
+      const p = ws.active?.path;
+      if (p) void opener.revealPath(p).catch((e) => log.warn(`reveal ${p}: ${e}`));
+    },
+  });
   commands.register({ id: "tab.close", label: "Close tab", shortcut: "Mod-w", altShortcuts: ["Mod-F4"], enabled: hasDoc, run: () => void ws.closeActive() });
   commands.register({ id: "tab.closeAll", label: "Close all tabs", enabled: hasDoc, run: () => void ws.closeAll() });
   commands.register({ id: "tab.closeOthers", label: "Close other tabs", enabled: () => idle() && ws.docs.length > 1, run: () => void ws.closeOthers() });
@@ -301,7 +334,26 @@ async function main(): Promise<void> {
     },
     setStatus: (t) => layout.setStatus(t),
     onOpen: () => goto.close(false),
+    // Search all open tabs (S17, FR-SEARCH-02): a picked match is selected in its tab and both views go there.
+    allTabs: {
+      docs: () => ws.docs.map((d) => ({ id: d.id, title: d.title, state: d.view.state })),
+      activeId: () => ws.activeId,
+      async pick({ docId, from, to }) {
+        const d = ws.docs.find((x) => x.id === docId);
+        if (!d) return;
+        const before = here();
+        const switching = d !== ws.active;
+        if (switching) {
+          ws.activate(d.id);
+          await frames(2); // the tab switch restores its own scroll position in the next frame: jump after it
+        }
+        if (switching || farJump(d, from)) pushNav(before);
+        if (to <= d.view.state.doc.length) d.view.dispatch({ selection: { anchor: from, head: to } }); // the text may have changed since the search
+        panes?.jumpTo(d, from, { flash: true });
+      },
+    },
   });
+  ws.onChange(() => find.refreshAll());
   let lastActive: string | null = null;
   let lastFindMode: Mode | null = null;
   ws.onChange(() => {
@@ -327,6 +379,7 @@ async function main(): Promise<void> {
     if (find.isOpen && ws.active?.mode === "split") find.retarget();
   });
   commands.register({ id: "find.open", label: "Find", shortcut: "Mod-f", enabled: hasDoc, run: () => find.open() });
+  commands.register({ id: "find.allTabs", label: "Find in all tabs", shortcut: "Mod-Shift-f", enabled: hasDoc, run: () => find.open({ allTabs: true }) });
   commands.register({ id: "find.replace", label: "Replace", shortcut: "Mod-h", enabled: hasDoc, run: () => find.open({ replace: true }) });
   commands.register({ id: "find.next", label: "Find next", shortcut: "F3", enabled: hasDoc, run: () => find.next() });
   commands.register({ id: "find.prev", label: "Find previous", shortcut: "Shift-F3", enabled: hasDoc, run: () => find.prev() });
@@ -541,6 +594,7 @@ async function main(): Promise<void> {
     { command: "file.saveAs" },
     { command: "file.print", separator: true },
     { command: "file.exportPdf" },
+    { command: "file.showInFolder" },
     { command: "tab.close", separator: true },
     { command: "tab.closeOthers" },
     { command: "tab.closeAll" },

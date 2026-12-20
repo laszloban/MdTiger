@@ -114,6 +114,8 @@ export interface Host {
   openUrl(url: string): Promise<void>;
   /** Opens a local file with its default application. */
   openPath(path: string): Promise<void>;
+  /** Shows a file in the system file manager with the file selected (S17, S11-02). */
+  revealPath(path: string): Promise<void>;
   /** Sets the native window (title bar) theme; null follows the system (FR-STYLE-01). */
   setWindowTheme(theme: "light" | "dark" | null): void;
   /** The folder of custom rendering styles (created if missing), for "Open styles folder" (FR-STYLE-04). */

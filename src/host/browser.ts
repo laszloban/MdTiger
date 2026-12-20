@@ -127,6 +127,7 @@ export function createBrowserHost(): Host {
       window.open(url, "_blank", "noopener");
     },
     async openPath() {},
+    async revealPath() {},
     setWindowTheme() {},
     async stylesDir() {
       return "";
