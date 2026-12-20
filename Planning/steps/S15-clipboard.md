@@ -189,14 +189,14 @@ listener), `ui/contextMenu.ts` (optional `pasteRich` in `EditHost`, `paste({ pla
 entry), `host/*` (three methods), `main.rs` (module and both handler lists), `Cargo.toml` (`png`),
 `tests/e2e/lib/app.mjs` (`runClipboardPs` is exported), README (feature line, shortcut row).
 
-**Lazy loading (after merging S13).** `tools/check-bundle.mjs` gives each of S14 to S17 at most 5 kB of entry-chunk
-growth over the S13 size (485,127 bytes). The converter, the HTML cleaner, image paste, the menu's rich paste and Copy
+**Lazy loading (after merging S13).** `tools/check-bundle.mjs` gives S14 to S17 together 20 kB (5 kB each) of growth
+in total startup JavaScript over the S13 size (846,584 bytes). The converter, the HTML cleaner, image paste, the menu's rich paste and Copy
 as rich text are in a lazily loaded chunk (`src/clipboard/impl.ts`, about 15 kB, via `lazy.ts`), preloaded
 2.5 s after startup. In the startup chunk stay only the paste listener (it must read the event while it is live:
 before the chunk is there, a paste with HTML or an image is cancelled at once and finished when it has loaded), the
 loader, the copy hook in `rich.ts` and the command registrations. The lazy chunk must not import the editor or the
 renderer: Rolldown then splits the shared modules into extra startup chunks; `clipboard.ts` passes the Markdown
-renderer in instead. Entry chunk 487,380 bytes (+2,253 over S13).
+renderer in instead. Startup JavaScript 848,837 bytes (+2,253 over S13); entry chunk 487,380 bytes.
 
 **Dependency.** `png = "0.18"` as a direct dependency, the version Tauri already pulls in (the lock file gains one
 line, nothing new is downloaded). No front-end dependency: the converter is our own (about 400 lines), so it can
