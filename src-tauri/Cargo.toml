@@ -18,6 +18,8 @@ serde_json = "1"
 tauri-plugin-opener = "2.7.3"
 # File watching (S10).
 notify = "8"
+# Clipboard bitmaps (CF_DIB) to PNG for pasted images (S15); the version Tauri already uses.
+png = "0.18"
 
 [target.'cfg(windows)'.dependencies]
 # Same versions Tauri/wry use, to reach the WebView2 ProcessFailed event.

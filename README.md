@@ -16,6 +16,8 @@ with their original whitespace. It works fully offline and never phones home.
 - **Mermaid diagrams**, GFM tables, task lists (click a checkbox to toggle it), images, front matter.
 - **Outline sidebar** with heading folding; **find and replace** in Source, **find** in the Rendered view.
 - **Formatting toolbar** and table tools for lightly editing the source.
+- **Clipboard:** HTML from Word or a web page pastes as Markdown, a pasted screenshot is saved to `images/` next
+  to the document and linked, and copies from the Rendered view paste formatted into Word, Outlook and Teams.
 - **Light, dark or follow Windows**, a width switch (fixed, wide tables, full) and your own CSS styles
   ([custom styles](docs/custom-styles.md)).
 - **Tabs, drafts and session restore**; files changed outside MdTiger are noticed; it survives sleep,
@@ -94,6 +96,7 @@ defaults. There are no Ctrl+Alt shortcuts (that is AltGr on many layouts).
 | Shortcut | Action |
 |---|---|
 | `Ctrl+G` | Go to line |
+| `Ctrl+Shift+V` | Paste as plain text |
 
 **Formatting**
 
