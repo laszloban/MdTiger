@@ -5,6 +5,7 @@
 
 import type { Host } from "../host/host";
 import { addChrome, blockCode, copyPlain, flashCopied, Highlighter, onCopyEvent, selectRenderedDocument } from "./code";
+import { copyRenderedRich } from "../clipboard/copyRich";
 import { ImageLoader } from "./images";
 import { addMermaidChrome, MermaidRenderer, onMermaidClick } from "./mermaid";
 import type { RenderedView } from "./view";
@@ -40,7 +41,11 @@ export class RichContent {
     view.onElements = (els) => this.decorate(els);
     const el = view.el;
     el.addEventListener("click", (e) => this.onClick(e));
-    el.addEventListener("copy", (e) => onCopyEvent(e, el));
+    el.addEventListener("copy", (e) => {
+      onCopyEvent(e, el);
+      // Not a code-only selection: plain text plus clean HTML (S15, FR-EXPORT-03).
+      if (!e.defaultPrevented) copyRenderedRich(e, el, this.d.docPath());
+    });
     el.addEventListener("keydown", (e) => this.onKey(e));
     el.addEventListener("mouseover", (e) => {
       const a = (e.target as Element | null)?.closest?.("a");

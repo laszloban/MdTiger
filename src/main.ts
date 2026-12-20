@@ -44,6 +44,7 @@ import { ArrowLeft, ArrowRight, createElement as lucideElement, Monitor, Moon, S
 import { mountAbout } from "./ui/about";
 import { mountAppearance } from "./ui/appearance";
 import { editActions, mountContextMenu } from "./ui/contextMenu";
+import { mountClipboard } from "./clipboard/clipboard";
 import { mountDefaultAppPrompt, DEFAULT_APP_DELAY_MS } from "./ui/defaultAppBanner";
 import { mountPalette } from "./ui/palette";
 import { mountSettingsPanel } from "./ui/settingsPanel";
@@ -347,10 +348,20 @@ async function main(): Promise<void> {
     run: () => state.setRecent([]),
   });
   // Cut, copy, paste and select all on what has the focus: the editor, the rendered view or a text field (context menu, palette).
-  const edit = editActions({ view: activeView, rendered: () => ws.active?.rendered.el ?? null, hint: (t) => layout.setStatus(t), clipboardText: () => host.clipboardText() });
+  // Rich paste, pasted images and Copy as rich text (S15).
+  const clip = mountClipboard({
+    host,
+    editor: () => (ws.active && ws.active.mode !== "rendered" ? ws.active.view : null),
+    rendered: () => (ws.active && ws.active.mode !== "source" ? ws.active.rendered.el : null),
+    docPath: () => ws.active?.path ?? null,
+    hint: (t) => layout.setStatus(t),
+  });
+  const edit = editActions({ view: activeView, rendered: () => ws.active?.rendered.el ?? null, hint: (t) => layout.setStatus(t), clipboardText: () => host.clipboardText(), pasteRich: (v) => clip.pasteRich(v) });
   commands.register({ id: "edit.cut", label: "Cut", run: () => edit.cut() });
   commands.register({ id: "edit.copy", label: "Copy", run: () => edit.copy() });
+  commands.register({ id: "edit.copyRich", label: "Copy as rich text", run: () => void clip.copyRich() });
   commands.register({ id: "edit.paste", label: "Paste", run: () => void edit.paste() });
+  commands.register({ id: "edit.pastePlain", label: "Paste as plain text", shortcut: "Mod-Shift-v", run: () => void edit.paste({ plain: true }) });
   commands.register({ id: "edit.selectAll", label: "Select all", run: () => edit.selectAll() });
   commands.attach(document);
 

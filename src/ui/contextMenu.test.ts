@@ -14,14 +14,18 @@ describe("context menu entries", () => {
   it("a link in the editor gets the link group above the editor group", () => {
     const groups = labels({ link: { href: "a.md" }, editor: { selection: true, inTable: false } });
     expect(groups[0]).toEqual(["Open link", "Copy link address"]);
-    expect(groups[1]).toEqual(["Cut", "Copy", "Paste", "Select all"]);
+    expect(groups[1]).toEqual(["Cut", "Copy", "Copy as rich text", "Paste", "Select all"]);
   });
 
   it("the editor: Cut, Copy, Paste, Select all; Cut and Copy are greyed without a selection", () => {
     const g = contextEntries({ editor: { selection: false, inTable: false } });
     expect(g.map((x) => x.map((e) => e.label))).toEqual([["Cut", "Copy", "Paste", "Select all"]]);
     expect(g[0].map((e) => !!e.disabled)).toEqual([true, true, false, false]);
-    expect(contextEntries({ editor: { selection: true, inTable: false } })[0].map((e) => !!e.disabled)).toEqual([false, false, false, false]);
+    // With a selection, Copy as rich text (S15) follows Copy.
+    const s = contextEntries({ editor: { selection: true, inTable: false } })[0];
+    expect(s.map((e) => e.label)).toEqual(["Cut", "Copy", "Copy as rich text", "Paste", "Select all"]);
+    expect(s.map((e) => !!e.disabled)).toEqual([false, false, false, false, false]);
+    expect(s[2].command).toBe("edit.copyRich");
   });
 
   it("the editor inside a table also offers Standardize table, as a command", () => {

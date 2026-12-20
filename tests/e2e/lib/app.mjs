@@ -218,7 +218,8 @@ function Invoke-ClipRetry([scriptblock]$op) {
 }
 `;
 
-function runClipboardPs(body, env = {}) {
+/** Runs a PowerShell snippet with `Invoke-ClipRetry` (S15 builds HTML and image clipboard helpers on it). */
+export function runClipboardPs(body, env = {}) {
   return execFileSync("powershell.exe", ["-NoProfile", "-STA", "-Command", CLIP_RETRY_PS + body], {
     encoding: "utf8",
     env: { ...process.env, ...env },

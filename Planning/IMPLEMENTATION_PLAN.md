@@ -31,7 +31,7 @@ checked it; then it is committed and pushed.
 | [S12](steps/S12-packaging-and-release.md) | Packaging and release | Verified (manual acceptance 2026-12-20, released as v1.0.0) | 3388b3e | 10 (S12-01 to S12-10); S12-04 (winget identifier) still the owner's call |
 | [S13](steps/S13-tex-math.md) | TeX math: rendering, autocomplete, help | Not started | | |
 | S14 | Rendering extras: alerts, Mermaid colours and zoom | Not started | | |
-| S15 | Clipboard: rich text in and out, pasted images | Not started | | |
+| [S15](steps/S15-clipboard.md) | Clipboard: rich text in and out, pasted images | Done, awaiting verification | | 10 (S15-01 to S15-10) |
 | S16 | HTML export and code-block extras | Not started | | |
 | S17 | Editing extras: table structure, search all tabs, autosave, spelling | Not started | | |
 | S18 | Live preview | Not started | | |
