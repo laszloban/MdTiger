@@ -1,0 +1,43 @@
+/* GitHub alert blocks (S14, FR-MD-07): `> [!NOTE]` and its four siblings. GitHub's class names, so a custom style
+   written for GitHub applies. In the render layer, so custom styles win. */
+@layer render {
+  .rendered-doc .markdown-alert {
+    --alert: var(--fg-muted);
+    margin: 0 0 1em;
+    padding: 0.5em 1em;
+    border-left: 4px solid var(--alert);
+    break-inside: avoid;
+  }
+  .rendered-doc .markdown-alert > :last-child {
+    margin-bottom: 0;
+  }
+  .rendered-doc .markdown-alert-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    margin: 0 0 0.5em;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--alert);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .rendered-doc .markdown-alert-icon {
+    flex: none;
+  }
+  .rendered-doc .markdown-alert-note {
+    --alert: var(--alert-note);
+  }
+  .rendered-doc .markdown-alert-tip {
+    --alert: var(--alert-tip);
+  }
+  .rendered-doc .markdown-alert-important {
+    --alert: var(--alert-important);
+  }
+  .rendered-doc .markdown-alert-warning {
+    --alert: var(--alert-warning);
+  }
+  .rendered-doc .markdown-alert-caution {
+    --alert: var(--alert-caution);
+  }
+}

@@ -3,6 +3,8 @@
 
 import "./styles/tokens.css";
 import "./styles/base.css";
+import "./styles/alerts.css";
+import "./styles/diagrams.css";
 import "./styles/render/github.css";
 import "./styles/render/document.css";
 import "./styles/render/compact.css";
@@ -19,6 +21,7 @@ import { RenderedFindBackend } from "./render/findRendered";
 import { FindRouter, type FindSide } from "./ui/findRouter";
 import { NavHistory, type NavEntry } from "./core/history";
 import { mountPrinting } from "./ui/printing";
+import { mountDiagrams } from "./ui/diagramViewer";
 import { setLineNumbers } from "./editor/createEditor";
 import { applyFormat, FORMAT_COMMANDS, type FormatHost, registerFormatCommands } from "./editor/formatCommands";
 import { codeBlocker } from "./editor/formatting";
@@ -74,7 +77,7 @@ async function main(): Promise<void> {
 
   // The theme and the look of the content come first, before anything is built or painted (FR-STYLE-01).
   const theme = mountTheme(settings, host);
-  setMermaidThemeSource(() => (theme.effective() === "dark" ? "dark" : "default"));
+  setMermaidThemeSource(() => theme.effective());
   const appearance = mountAppearance(settings, host);
   await appearance.apply();
 
@@ -235,6 +238,8 @@ async function main(): Promise<void> {
     overrides,
   });
   commands.register({ id: "file.print", label: "Print…", shortcut: "Mod-p", enabled: hasDoc, run: () => printing.print() });
+  // ---- one diagram: zoom view and SVG / PNG export (S14)
+  const diagrams = mountDiagrams({ host, ws, layout, overrides });
   commands.register({ id: "file.exportPdf", label: "Export to PDF…", enabled: hasDoc, run: () => printing.exportPdf() });
   commands.register({ id: "tab.close", label: "Close tab", shortcut: "Mod-w", altShortcuts: ["Mod-F4"], enabled: hasDoc, run: () => void ws.closeActive() });
   commands.register({ id: "tab.closeAll", label: "Close all tabs", enabled: hasDoc, run: () => void ws.closeAll() });
@@ -768,6 +773,7 @@ async function main(): Promise<void> {
     handle.emitHostEvent = handleHostEvent;
     handle.external = external;
     handle.printing = printing;
+    handle.diagrams = diagrams;
     handle.nav = nav;
     // Pretends the machine slept for `ms`: the next tick of the resume detector sees the gap.
     handle.simulateResume = (ms = 60000) => {

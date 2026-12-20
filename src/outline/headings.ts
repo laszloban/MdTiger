@@ -4,6 +4,7 @@
 
 import { ensureSyntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
+import type { SyntaxNode } from "@lezer/common";
 
 export interface Heading {
   level: number;
@@ -31,7 +32,8 @@ const CONTAINERS = new Set(["Document", "Blockquote", "BulletList", "OrderedList
 
 const ESC = 0xe000;
 
-/** Inline Markdown of a heading reduced to its plain text (FR-NAV-10). */
+/** Inline Markdown of a heading reduced to its plain text, for a caller that has only the string (FR-NAV-10). The outline uses
+ *  `headingText`, which reads the syntax tree. */
 export function plainHeadingText(raw: string): string {
   const inline = (s: string): string =>
     s
@@ -57,6 +59,73 @@ export function plainHeadingText(raw: string): string {
     .trim();
 }
 
+/** Named and numeric character references, as the rendered view shows them. Unknown names stay as written. */
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", copy: "\u00a9", reg: "\u00ae", trade: "\u2122", hellip: "\u2026", mdash: "\u2014", ndash: "\u2013", laquo: "\u00ab", raquo: "\u00bb", ldquo: "\u201c", rdquo: "\u201d", lsquo: "\u2018", rsquo: "\u2019", times: "\u00d7", deg: "\u00b0", euro: "\u20ac" };
+export function decodeEntity(ref: string): string {
+  const m = /^&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([A-Za-z][A-Za-z0-9]*));$/.exec(ref);
+  if (!m) return ref;
+  if (m[3]) return ENTITIES[m[3]] ?? ref;
+  const code = m[1] ? parseInt(m[1], 10) : parseInt(m[2], 16);
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "\ufffd";
+}
+
+/** Nodes that are syntax, not text. */
+const MARKS = new Set(["HeaderMark", "EmphasisMark", "CodeMark", "LinkMark", "StrikethroughMark", "QuoteMark", "ListMark", "LinkTitle", "LinkLabel", "HTMLTag", "Comment", "FootnoteReference"]);
+
+/**
+ * A heading's text as the rendered view shows it (FR-NAV-10), from the heading's inline nodes in the Lezer tree: marks
+ * and link targets are dropped, link and image text kept, escapes and entities resolved, raw HTML tags and footnote
+ * references left out. Inline nodes this function does not know (math from S13, for example) keep their source text.
+ */
+export function headingText(node: SyntaxNode, slice: (from: number, to: number) => string): string {
+  const marks = node.getChildren("HeaderMark");
+  let from = node.from;
+  let to = node.to;
+  if (node.name.startsWith("ATX")) {
+    if (marks[0]) from = marks[0].to;
+    if (marks.length > 1) to = marks[marks.length - 1].from;
+  } else if (marks.length) {
+    to = marks[marks.length - 1].from; // the Setext underline
+  }
+  const text = (n: SyntaxNode, a: number, b: number): string => {
+    let out = "";
+    let at = a;
+    for (let c = n.firstChild; c; c = c.nextSibling) {
+      if (c.to <= a || c.from >= b) continue;
+      if (c.from > at) out += slice(at, c.from);
+      out += one(c);
+      at = Math.max(at, c.to);
+    }
+    if (at < b) out += slice(at, b);
+    return out;
+  };
+  const one = (c: SyntaxNode): string => {
+    if (MARKS.has(c.name)) return "";
+    switch (c.name) {
+      case "InlineCode": {
+        const m = c.getChildren("CodeMark");
+        return slice(m[0]?.to ?? c.from, m[1]?.from ?? c.to).trim();
+      }
+      case "Link":
+      case "Image": {
+        const m = c.getChildren("LinkMark");
+        return text(c, m[0]?.to ?? c.from, m[1]?.from ?? c.to);
+      }
+      case "Autolink": {
+        const u = c.getChild("URL");
+        return u ? slice(u.from, u.to) : slice(c.from, c.to).slice(1, -1);
+      }
+      case "Escape":
+        return slice(c.from + 1, c.to);
+      case "Entity":
+        return decodeEntity(slice(c.from, c.to));
+      default:
+        return c.firstChild ? text(c, c.from, c.to) : slice(c.from, c.to);
+    }
+  };
+  return text(node, from, to).replace(/\s+/g, " ").trim();
+}
+
 /** All headings of the document in order, or null while the parse isn't finished. */
 export function headingsFromState(state: EditorState, timeoutMs = 200): Heading[] | null {
   const tree = ensureSyntaxTree(state, state.doc.length, timeoutMs);
@@ -67,24 +136,7 @@ export function headingsFromState(state: EditorState, timeoutMs = 200): Heading[
     enter(n) {
       const m = HEADING_NAME.exec(n.name);
       if (!m) return CONTAINERS.has(n.name);
-      const setext = m[1] === "Setext";
-      let raw: string;
-      if (setext) {
-        // Everything before the underline (a Setext heading may span lines).
-        const mark = n.node.lastChild;
-        const end = mark && mark.name === "HeaderMark" ? mark.from : n.to;
-        raw = doc
-          .sliceString(n.from, end)
-          .split(/\r?\n/)
-          .map((l) => l.trim())
-          .join(" ");
-      } else {
-        raw = doc
-          .sliceString(n.from, n.to)
-          .replace(/^[ \t]*#{1,6}(?:[ \t]+|$)/, "")
-          .replace(/(?:^|[ \t]+)#+[ \t]*$/, "");
-      }
-      out.push({ level: +m[2], text: plainHeadingText(raw), from: n.from, to: n.to, top: n.node.parent?.name === "Document" });
+      out.push({ level: +m[2], text: headingText(n.node, (a, b) => doc.sliceString(a, b)), from: n.from, to: n.to, top: n.node.parent?.name === "Document" });
       return false;
     },
   });

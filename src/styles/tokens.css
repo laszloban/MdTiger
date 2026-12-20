@@ -34,6 +34,14 @@
   --danger-bg: rgba(179, 38, 30, 0.08);
   --danger-border: rgba(179, 38, 30, 0.35);
 
+  /* S14: GitHub alerts (title and bar) and the Mermaid node fill (a tint of the accent). */
+  --alert-note: #0969da;
+  --alert-tip: #1a7f37;
+  --alert-important: #8250df;
+  --alert-warning: #9a6700;
+  --alert-caution: #cf222e;
+  --diagram-fill: #fbe4d2;
+
   /* Source and code highlighting (@lezer/highlight classHighlighter) */
   --tok-heading: #0b5394;
   --tok-keyword: #a626a4;
@@ -74,6 +82,13 @@
   --danger: #ff8a80;
   --danger-bg: rgba(255, 138, 128, 0.12);
   --danger-border: rgba(255, 138, 128, 0.4);
+
+  --alert-note: #4493f8;
+  --alert-tip: #3fb950;
+  --alert-important: #ab7df8;
+  --alert-warning: #d29922;
+  --alert-caution: #f85149;
+  --diagram-fill: #4a3218;
 
   --tok-heading: #7cb7ff;
   --tok-keyword: #d68ee0;
@@ -118,6 +133,12 @@
     --danger: #b3261e;
     --danger-bg: rgba(179, 38, 30, 0.08);
     --danger-border: rgba(179, 38, 30, 0.35);
+    --alert-note: #0969da;
+    --alert-tip: #1a7f37;
+    --alert-important: #8250df;
+    --alert-warning: #9a6700;
+    --alert-caution: #cf222e;
+    --diagram-fill: #fbe4d2;
     --tok-heading: #0b5394;
     --tok-keyword: #a626a4;
     --tok-string: #2e7d32;
