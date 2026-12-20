@@ -1,10 +1,10 @@
 // Print and PDF export (S11, FR-EXPORT-01, FR-EXPORT-04). Both print the rendered document of the shown tab through the
-// print stylesheet (src/styles/print.css), from any mode. `prepare` makes sure everything lazy is in the page first:
+// print stylesheet (src/styles/print.css), from any mode. The export flows themselves (PDF and, since S16, HTML) are in
+// exportFile.ts, loaded on first use. `prepare` makes sure everything lazy is in the page first:
 // the rest of a big document, all code highlighting, all diagrams, all images.
 
 import type { Doc } from "../core/doc";
 import { log } from "../core/log";
-import { fileName } from "../core/paths";
 import type { SettingsStore } from "../core/settings";
 import type { AppStateStore } from "../core/state";
 import type { Workspace } from "../core/workspace";
@@ -15,14 +15,14 @@ export interface PrintDeps {
   ws: Workspace;
   settings: Pick<SettingsStore, "get">;
   state: Pick<AppStateStore, "pdfDir" | "setPdfDir">;
-  host: Pick<Host, "pickPdfPath" | "exportPdf">;
+  host: Pick<Host, "pickPdfPath" | "exportPdf" | "name" | "writeFile" | "fileUrl">;
   layout: Pick<Layout, "setStatus" | "notify">;
   /** Whether the app is in the dark theme (diagrams get a light copy for print). */
   isDark(): boolean;
   /** Opens a file or folder with the OS (a recorder in test mode). */
   openPath(path: string): Promise<void>;
   /** Test hook: the path the save dialog would have returned. */
-  overrides?: { nextPdfPath: string | null };
+  overrides?: { nextPdfPath: string | null; nextHtmlPath?: string | null };
 }
 
 export interface Printing {
@@ -30,24 +30,14 @@ export interface Printing {
   print(): Promise<void>;
   /** Saves it as a PDF, without the print dialog. */
   exportPdf(): Promise<void>;
+  /** Saves it as one self-contained HTML file (S16; htmlExport.ts, loaded on first use). */
+  exportHtml(): Promise<void>;
   /** Puts everything lazy of the document into the page (tests call it too). */
   prepare(doc: Doc): Promise<void>;
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const frames = (n: number) => new Promise<void>((r) => (function tick(i: number) { i <= 0 ? r() : requestAnimationFrame(() => tick(i - 1)); })(n));
-
-/** The folder part of a path (Windows or POSIX separators). */
-export function dirName(path: string): string {
-  const i = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));
-  return i > 0 ? path.slice(0, i) : "";
-}
-
-/** `name.md` -> `name.pdf`; an untitled document gets its title. */
-export function pdfNameFor(doc: { path: string | null; title: string }): string {
-  const base = doc.path ? fileName(doc.path) : doc.title;
-  return base.replace(/\.(md|markdown)$/i, "") + ".pdf";
-}
 
 /** Puts the light colours on the page for as long as the printout is made, whatever the theme (FR-EXPORT-01, -04): the
  *  document is printed with the light token set itself, so nothing depends on how the print engine evaluates `@media print`.
@@ -116,55 +106,7 @@ export function mountPrinting(d: PrintDeps): Printing {
     }
   }
 
-  async function exportPdf(): Promise<void> {
-    const doc = d.ws.active;
-    if (!doc) return;
-    let target: string | null;
-    const o = d.overrides;
-    if (o?.nextPdfPath) {
-      target = o.nextPdfPath;
-      o.nextPdfPath = null;
-    } else {
-      try {
-        // A saved document offers its own folder; an untitled one the folder of the last export (else Documents).
-        target = await d.host.pickPdfPath(pdfNameFor(doc), doc.path ? dirName(doc.path) : d.state.pdfDir);
-      } catch (e) {
-        log.error(`pdf save dialog failed: ${e}`);
-        d.layout.setStatus("Cannot show the Save dialog");
-        return;
-      }
-    }
-    if (!target) return;
-    if (!/\.pdf$/i.test(target)) target += ".pdf";
-    const name = fileName(target);
-    d.layout.setStatus(`Exporting ${name}...`);
-    let restore = () => {};
-    try {
-      await prepare(doc);
-      restore = forceLightTheme();
-      await d.host.exportPdf(target, {
-        pageSize: d.settings.get("pdf.pageSize"),
-        marginsMm: d.settings.get("pdf.margins"),
-        orientation: d.settings.get("pdf.orientation"),
-      });
-      restore();
-    } catch (e) {
-      restore();
-      const reason = e instanceof Error ? e.message : String(e);
-      log.warn(`pdf export failed: ${target}: ${reason}`);
-      d.layout.setStatus(`Cannot export ${name}: ${reason}`);
-      return;
-    }
-    const dir = dirName(target);
-    if (dir) d.state.setPdfDir(dir);
-    log.info(`exported ${target}`);
-    d.layout.setStatus(`Exported to ${name}`);
-    const path = target;
-    d.layout.notify(`Exported to ${name}`, [
-      { label: "Open", run: () => void d.openPath(path).catch((e) => log.warn(`cannot open ${path}: ${e}`)) },
-      ...(dir ? [{ label: "Show in folder", run: () => void d.openPath(dir).catch((e) => log.warn(`cannot open ${dir}: ${e}`)) }] : []),
-    ]);
-  }
-
-  return { print, exportPdf, prepare };
+  // Export to PDF and HTML share one flow (Save dialog, status, notification), loaded on first use (exportFile.ts, S16).
+  const exportTo = (kind: "pdf" | "html") => import("./exportFile").then((m) => m.exportFile(kind, d, prepare));
+  return { print, exportPdf: () => exportTo("pdf"), exportHtml: () => exportTo("html"), prepare };
 }

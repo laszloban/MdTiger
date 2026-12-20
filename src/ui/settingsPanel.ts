@@ -284,7 +284,7 @@ export function mountSettingsPanel(deps: SettingsPanelDeps): SettingsPanel {
     return i;
   }
 
-  function checkbox(id: string, key: "editor.lineNumbers" | "code.wrap" | "session.reopen" | "defaultApp.ask"): HTMLInputElement {
+  function checkbox(id: string, key: "editor.lineNumbers" | "code.wrap" | "code.lineNumbers" | "session.reopen" | "defaultApp.ask"): HTMLInputElement {
     const c = el("input", { id, type: "checkbox" });
     const sync = () => {
       c.checked = settings.get(key);
@@ -350,6 +350,7 @@ export function mountSettingsPanel(deps: SettingsPanelDeps): SettingsPanel {
     );
     sec.append(row("Line numbers", checkbox("set-line-numbers", "editor.lineNumbers")));
     sec.append(row("Wrap long lines in code blocks", checkbox("set-code-wrap", "code.wrap")));
+    sec.append(row("Line numbers in code blocks", checkbox("set-code-lines", "code.lineNumbers")));
   }
 
   function buildFiles(sec: HTMLElement): void {

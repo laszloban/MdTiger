@@ -32,7 +32,7 @@ checked it; then it is committed and pushed.
 | [S13](steps/S13-tex-math.md) | TeX math: rendering, autocomplete, help | Done, awaiting verification | | 10 (S13-01 to S13-10) |
 | S14 | Rendering extras: alerts, Mermaid colours and zoom | Not started | | |
 | S15 | Clipboard: rich text in and out, pasted images | Not started | | |
-| S16 | HTML export and code-block extras | Not started | | |
+| [S16](steps/S16-html-export-and-code.md) | HTML export and code-block extras | Done, awaiting verification | | 10 (S16-01 to S16-10) |
 | S17 | Editing extras: table structure, search all tabs, autosave, spelling | Not started | | |
 | S18 | Live preview | Not started | | |
 

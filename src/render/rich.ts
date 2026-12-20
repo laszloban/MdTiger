@@ -52,8 +52,12 @@ export class RichContent {
     el.addEventListener("copy", (e) => void (this.mathModule?.onMathCopy(e, el) || onCopyEvent(e, el)));
     el.addEventListener("keydown", (e) => this.onKey(e));
     el.addEventListener("mouseover", (e) => {
-      const a = (e.target as Element | null)?.closest?.("a");
+      const t = e.target as Element | null;
+      const a = t?.closest?.("a");
       this.d.hoverLink(a && el.contains(a) ? (a.getAttribute("href") ?? null) : null);
+      // Inline code gets a copy button (FR-CODE-07, S16); its module loads with the first hover.
+      const c = t?.closest?.<HTMLElement>(":not(pre) > code");
+      if (c) void import("./inlineCopy").then((m) => m.showInlineCopy(c, el));
     });
     el.addEventListener("mouseleave", () => this.d.hoverLink(null));
   }

@@ -2042,3 +2042,73 @@ textarea {
     display: none !important;
   }
 }
+
+/* ---------------------------------------------------------------- S16 code-block extras */
+@layer render {
+/* Line numbers (FR-CODE-06): the gutter is the `pre`'s ::before, its numbers come from `data-n` (code.ts), so they are never
+   selected, found or copied. Only while <html> has `code-lineNumbers`, and not while code wraps (the numbers would not
+   line up). It sticks to the left edge while the code scrolls sideways. */
+:root.code-lineNumbers:not(.code-wrap) .rendered-doc .code-block pre[data-n] {
+  display: flex;
+}
+:root.code-lineNumbers:not(.code-wrap) .rendered-doc .code-block pre > code {
+  flex: 1 0 auto;
+  /* As a flex item the code is a block with its own line height: the gutter gets the same font size and line height,
+     about the pitch the lines have without numbers (1.45 of the pre's font). */
+  line-height: 1.65;
+}
+:root.code-lineNumbers:not(.code-wrap) .rendered-doc .code-block pre[data-n]::before {
+  content: attr(data-n) / "";
+  flex: none;
+  /* Sticky offsets count from inside the pre's padding: reach out over the left padding (14 px in the built-in styles) so
+     no code shows to the left of the numbers while scrolling. */
+  position: sticky;
+  left: -14px;
+  z-index: 1;
+  margin: 0 12px 0 -14px;
+  padding: 0 8px 0 14px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-code);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  line-height: 1.65;
+  text-align: right;
+  white-space: pre;
+  user-select: none;
+  -webkit-user-select: none;
+}
+}
+
+/* Copy button for inline code (FR-CODE-07): one button for the window, placed above the hovered span (inlineCopy.ts). */
+.inline-copy {
+  position: fixed;
+  z-index: 20;
+  font: 11px var(--font-body);
+  padding: 1px 7px;
+  color: var(--fg-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+.inline-copy:hover {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+.inline-copy.copied {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+@media print {
+  .inline-copy {
+    display: none !important;
+  }
+  .rendered-doc .code-block pre[data-n] {
+    display: block !important;
+  }
+  .rendered-doc .code-block pre[data-n]::before {
+    content: none !important;
+  }
+}
