@@ -66,6 +66,20 @@ function installPurifyHooks(): void {
   });
 }
 
+/** The elements of a rendered block, raw HTML sanitised exactly as in the rendered view (live preview widgets, S18). */
+export function blockElements(out: BlockOut): HTMLElement[] {
+  let nodes: ArrayLike<Node>;
+  if (out.raw) {
+    installPurifyHooks();
+    nodes = DOMPurify.sanitize(out.html, PURIFY).childNodes;
+  } else {
+    const t = document.createElement("template");
+    t.innerHTML = out.html;
+    nodes = t.content.childNodes;
+  }
+  return Array.from(nodes).filter((n): n is HTMLElement => n instanceof HTMLElement);
+}
+
 function shift(el: Element, delta: number): void {
   const one = (e: Element) => {
     const f = e.getAttribute("data-from");

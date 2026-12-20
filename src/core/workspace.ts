@@ -8,7 +8,7 @@ import type { FileData, Host } from "../host/host";
 import { foldsChanged } from "../editor/folding";
 import { ctrlClickLinks } from "../editor/linkClick";
 import { RenderedView } from "../render/view";
-import { Doc, detectLineSeparator, type LineSeparator, type Mode } from "./doc";
+import { Doc, detectLineSeparator, isMode, type LineSeparator, type Mode } from "./doc";
 import {
   clearDraft,
   decideDraft,
@@ -297,7 +297,7 @@ export class Workspace {
     const tabs = s.tabs.filter((t): t is typeof t & { path: string } => !!t.path);
     const apply = (doc: Doc | null, t: (typeof tabs)[number]) => {
       if (!doc) return;
-      if (t.mode === "rendered" || t.mode === "source" || t.mode === "split") doc.mode = t.mode;
+      if (isMode(t.mode)) doc.mode = t.mode;
       if (Array.isArray(t.fold)) for (const k of t.fold) if (typeof k === "string") doc.fold.outline.add(k);
     };
     const first = tabs.find((t) => t.id === s.active) ?? tabs[tabs.length - 1];
@@ -339,7 +339,7 @@ export class Workspace {
       if (t.path) await this.open(t.path, { activate: false, id: t.id, quiet: true });
       else this.newDoc(t.id, await readDraft(this.d.drafts, draftKey(null, t.id)));
       const doc = this.docs.find((x) => x.id === t.id);
-      if (doc && (t.mode === "rendered" || t.mode === "source" || t.mode === "split")) doc.mode = t.mode;
+      if (doc && isMode(t.mode)) doc.mode = t.mode;
       if (doc && Array.isArray(t.fold)) for (const k of t.fold) if (typeof k === "string") doc.fold.outline.add(k);
     }
     const active = this.docs.find((x) => x.id === s.active) ?? this.docs[this.docs.length - 1];

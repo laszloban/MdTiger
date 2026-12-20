@@ -7,7 +7,7 @@ import type { Host } from "../host/host";
 import { log } from "./log";
 
 export type ThemeSetting = "system" | "light" | "dark";
-export type ModeSetting = "rendered" | "source" | "split";
+export type ModeSetting = "rendered" | "source" | "split" | "live";
 /** `last` opens new tabs in the mode used most recently. */
 export type DefaultModeSetting = ModeSetting | "last";
 export type WidthModeSetting = "fixed" | "tables" | "full";
@@ -59,8 +59,6 @@ export interface Settings {
   "pdf.pageSize": "A4" | "Letter";
   "pdf.margins": number;
   "pdf.orientation": "portrait" | "landscape";
-  /** Experimental live preview in the source editor (needs a reload; no UI). */
-  "experimental.livePreview": boolean;
   /** Autosave of saved documents (FR-FILE-09, S17). */
   autosave: AutosaveSetting;
   /** Seconds after the last change before `autosave: "delay"` saves (1 to 600). */
@@ -92,14 +90,13 @@ export const DEFAULTS: Readonly<Settings> = {
   "pdf.pageSize": "A4",
   "pdf.margins": 15,
   "pdf.orientation": "portrait",
-  "experimental.livePreview": false,
   autosave: "off",
   "autosave.delay": 5,
   "editor.spellcheck": false,
 };
 
 const THEMES: readonly string[] = ["system", "light", "dark"];
-const MODES: readonly string[] = ["rendered", "source", "split", "last"];
+const MODES: readonly string[] = ["rendered", "source", "split", "live", "last"];
 const WIDTH_MODES: readonly string[] = ["fixed", "tables", "full"];
 export const ZOOM_MIN = 50;
 export const ZOOM_MAX = 300;
