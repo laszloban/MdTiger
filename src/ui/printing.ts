@@ -15,7 +15,7 @@ export interface PrintDeps {
   ws: Workspace;
   settings: Pick<SettingsStore, "get">;
   state: Pick<AppStateStore, "pdfDir" | "setPdfDir">;
-  host: Pick<Host, "pickPdfPath" | "exportPdf" | "name" | "writeFile" | "fileUrl">;
+  host: Pick<Host, "pickPdfPath" | "exportPdf" | "name" | "writeFile" | "fileUrl" | "pickExportPath">;
   layout: Pick<Layout, "setStatus" | "notify">;
   /** Whether the app is in the dark theme (diagrams get a light copy for print). */
   isDark(): boolean;
@@ -38,6 +38,12 @@ export interface Printing {
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const frames = (n: number) => new Promise<void>((r) => (function tick(i: number) { i <= 0 ? r() : requestAnimationFrame(() => tick(i - 1)); })(n));
+
+/** The folder part of a path (Windows or POSIX separators). */
+export function dirName(path: string): string {
+  const i = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));
+  return i > 0 ? path.slice(0, i) : "";
+}
 
 /** Puts the light colours on the page for as long as the printout is made, whatever the theme (FR-EXPORT-01, -04): the
  *  document is printed with the light token set itself, so nothing depends on how the print engine evaluates `@media print`.

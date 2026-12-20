@@ -3,6 +3,8 @@
 
 import "./styles/tokens.css";
 import "./styles/base.css";
+import "./styles/alerts.css";
+import "./styles/diagrams.css";
 import "./styles/render/github.css";
 import "./styles/render/document.css";
 import "./styles/render/compact.css";
@@ -39,7 +41,7 @@ import { followLink } from "./render/links";
 import { ExternalChanges } from "./core/external";
 import { ResumeDetector } from "./core/resume";
 import { RichContent } from "./render/rich";
-import { mermaidLoaded, setMermaidThemeSource } from "./render/mermaid";
+import { mermaidLoaded, setDiagramDeps, setMermaidThemeSource } from "./render/mermaid";
 import { ArrowLeft, ArrowRight, createElement as lucideElement, Monitor, Moon, SlidersHorizontal, Sun, type IconNode } from "lucide";
 import { mountAbout } from "./ui/about";
 import type { MathHelp } from "./ui/mathHelp";
@@ -77,7 +79,7 @@ async function main(): Promise<void> {
 
   // The theme and the look of the content come first, before anything is built or painted (FR-STYLE-01).
   const theme = mountTheme(settings, host);
-  setMermaidThemeSource(() => (theme.effective() === "dark" ? "dark" : "default"));
+  setMermaidThemeSource(() => theme.effective());
   const appearance = mountAppearance(settings, host);
   await appearance.apply();
 
@@ -238,6 +240,8 @@ async function main(): Promise<void> {
     overrides,
   });
   commands.register({ id: "file.print", label: "Print…", shortcut: "Mod-p", enabled: hasDoc, run: () => printing.print() });
+  // ---- one diagram: zoom view and SVG / PNG export (S14)
+  setDiagramDeps({ host, ws, layout, overrides });
   commands.register({ id: "file.exportPdf", label: "Export to PDF…", enabled: hasDoc, run: () => printing.exportPdf() });
   commands.register({ id: "file.exportHtml", label: "Export to HTML…", enabled: hasDoc, run: () => printing.exportHtml() });
   commands.register({ id: "tab.close", label: "Close tab", shortcut: "Mod-w", altShortcuts: ["Mod-F4"], enabled: hasDoc, run: () => void ws.closeActive() });

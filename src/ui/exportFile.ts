@@ -7,15 +7,9 @@ import type { Doc } from "../core/doc";
 import { log } from "../core/log";
 import { fileName } from "../core/paths";
 import { exportHost, type ExportHost } from "../host/exportHost";
-import { forceLightTheme, type PrintDeps } from "./printing";
+import { dirName, forceLightTheme, type PrintDeps } from "./printing";
 
 export type ExportKind = "pdf" | "html";
-
-/** The folder part of a path (Windows or POSIX separators). */
-export function dirName(path: string): string {
-  const i = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));
-  return i > 0 ? path.slice(0, i) : "";
-}
 
 /** `name.md` -> `name.<ext>`; an untitled document gets its title. */
 export function exportNameFor(doc: { path: string | null; title: string }, ext: string): string {

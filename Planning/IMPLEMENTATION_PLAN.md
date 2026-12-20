@@ -30,7 +30,7 @@ checked it; then it is committed and pushed.
 | [S11](steps/S11-rendered-find-history-print.md) | Find in Rendered view, link history, print | Verified | ea04267 | 10 (S11-01 to S11-10), all decided |
 | [S12](steps/S12-packaging-and-release.md) | Packaging and release | Verified (manual acceptance 2026-12-20, released as v1.0.0) | 3388b3e | 10 (S12-01 to S12-10); S12-04 (winget identifier) still the owner's call |
 | [S13](steps/S13-tex-math.md) | TeX math: rendering, autocomplete, help | Done, awaiting verification | | 10 (S13-01 to S13-10) |
-| S14 | Rendering extras: alerts, Mermaid colours and zoom | Not started | | |
+| [S14](steps/S14-rendering-extras.md) | Rendering extras: alerts, Mermaid colours and zoom | Done, awaiting verification | | 5 (S14-01 to S14-05) |
 | S15 | Clipboard: rich text in and out, pasted images | Not started | | |
 | [S16](steps/S16-html-export-and-code.md) | HTML export and code-block extras | Done, awaiting verification | | 10 (S16-01 to S16-10) |
 | S17 | Editing extras: table structure, search all tabs, autosave, spelling | Not started | | |

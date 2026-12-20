@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { forceLightTheme } from "./printing";
-import { dirName, exportNameFor, pdfNameFor } from "./exportFile";
+import { dirName, forceLightTheme } from "./printing";
+import { exportNameFor, pdfNameFor } from "./exportFile";
 import { DEFAULTS, SettingsStore } from "../core/settings";
 
 describe("pdf names and folders", () => {

@@ -42,6 +42,20 @@ export function safeUrl(url: string): string | null {
   return u;
 }
 
+// ---------- GitHub alerts (FR-MD-07, S14)
+
+export type AlertType = "note" | "tip" | "important" | "warning" | "caution";
+
+/** The alert type of a quote's first line (`[!NOTE]` alone, any case, trailing blanks allowed), or null. */
+export function alertType(firstLine: string): AlertType | null {
+  return (/^\[!(note|tip|important|warning|caution)\][ \t]*\r?$/i.exec(firstLine)?.[1].toLowerCase() as AlertType) ?? null;
+}
+
+/** The title row of an alert: icon (drawn by alerts.css, so the entry chunk carries no path data) and the type's name. */
+export function alertTitle(type: AlertType): string {
+  return `<p class="markdown-alert-title"><span class="markdown-alert-icon"></span>${type[0].toUpperCase()}${type.slice(1)}</p>`;
+}
+
 /** Per-render state shared by all blocks: link references and footnotes. */
 export class RenderContext {
   refs = new Map<string, { url: string; title?: string }>();
@@ -477,6 +491,24 @@ export function renderBlock(ctx: RenderContext, top: SyntaxNode, bare = false): 
     return `<details class="front-matter"${pos(n)}><summary>Front matter</summary><pre><code>${esc(body)}</code></pre></details>\n`;
   }
 
+  /** A GitHub alert (FR-MD-07, S14): a quote whose first line is `[!NOTE]`, `[!TIP]`, … alone. Null for an ordinary quote. */
+  function alertBlock(n: SyntaxNode): string | null {
+    let first = n.firstChild;
+    while (first && first.name === "QuoteMark") first = first.nextSibling;
+    if (!first || first.name !== "Paragraph") return null;
+    const nl = src.indexOf("\n", first.from);
+    const lineEnd = nl < 0 || nl > first.to ? first.to : nl;
+    const type = alertType(src.slice(first.from, lineEnd));
+    if (!type) return null;
+    let html = `<div class="markdown-alert markdown-alert-${type}"${pos(n)}>\n${alertTitle(type)}\n`;
+    if (lineEnd < first.to) {
+      const rest = inline(first, lineEnd + 1, first.to).trim();
+      if (rest) html += `<p data-from="${lineEnd + 1}" data-to="${first.to}">${rest}</p>\n`;
+    }
+    for (let c = first.nextSibling; c; c = c.nextSibling) html += block(c);
+    return html + "</div>\n";
+  }
+
   function block(n: SyntaxNode): string {
     const m = /^(ATX|Setext)Heading(\d)$/.exec(n.name);
     if (m) return heading(n, +m[2]);
@@ -490,7 +522,7 @@ export function renderBlock(ctx: RenderContext, top: SyntaxNode, bare = false): 
       case "OrderedList":
         return list(n);
       case "Blockquote":
-        return `<blockquote${pos(n)}>\n${children(n)}</blockquote>\n`;
+        return alertBlock(n) ?? `<blockquote${pos(n)}>\n${children(n)}</blockquote>\n`;
       case "BlockMath":
         return mathBlock(n, mathSource(n, src).tex);
       case "HorizontalRule":

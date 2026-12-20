@@ -14,10 +14,10 @@ export interface ExportHost {
   imageDataUrl(path: string): Promise<string>;
 }
 
-export function exportHost(host: Pick<Host, "name" | "writeFile">): ExportHost {
+export function exportHost(host: Pick<Host, "name" | "writeFile" | "pickExportPath">): ExportHost {
   if (host.name === "tauri") {
     return {
-      pickHtmlPath: (defaultName, dir) => invoke<string | null>("pick_html_path", { defaultName, dir }),
+      pickHtmlPath: (defaultName, dir) => host.pickExportPath(defaultName, "html", dir),
       writeHtml: async (path, html) => void (await host.writeFile(path, html, false)),
       imageDataUrl: (path) => invoke<string>("image_data_url", { path }),
     };
