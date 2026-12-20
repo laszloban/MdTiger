@@ -11,6 +11,8 @@ export type ModeSetting = "rendered" | "source" | "split";
 /** `last` opens new tabs in the mode used most recently. */
 export type DefaultModeSetting = ModeSetting | "last";
 export type WidthModeSetting = "fixed" | "tables" | "full";
+/** Autosave (FR-FILE-09, S17): off, after a pause in typing, or when leaving the tab or the window. */
+export type AutosaveSetting = "off" | "delay" | "focus";
 
 /** The mode a new, empty document (Ctrl+N) opens in: you can't type in Rendered, so it becomes Split. */
 export function modeForNewDoc(defaultMode: ModeSetting): ModeSetting {
@@ -57,6 +59,12 @@ export interface Settings {
   "pdf.orientation": "portrait" | "landscape";
   /** Experimental live preview in the source editor (needs a reload; no UI). */
   "experimental.livePreview": boolean;
+  /** Autosave of saved documents (FR-FILE-09, S17). */
+  autosave: AutosaveSetting;
+  /** Seconds after the last change before `autosave: "delay"` saves (1 to 600). */
+  "autosave.delay": number;
+  /** Spell checking in the source editor, with the platform's dictionaries (FR-EDIT-09, S17). */
+  "editor.spellcheck": boolean;
 }
 
 export const DEFAULTS: Readonly<Settings> = {
@@ -82,6 +90,9 @@ export const DEFAULTS: Readonly<Settings> = {
   "pdf.margins": 15,
   "pdf.orientation": "portrait",
   "experimental.livePreview": false,
+  autosave: "off",
+  "autosave.delay": 5,
+  "editor.spellcheck": false,
 };
 
 const THEMES: readonly string[] = ["system", "light", "dark"];
@@ -105,6 +116,8 @@ function valid(key: keyof Settings, value: unknown): boolean {
   if (key === "pdf.pageSize") return value === "A4" || value === "Letter";
   if (key === "pdf.orientation") return value === "portrait" || value === "landscape";
   if (key === "pdf.margins") return inRange(value, 0, 50);
+  if (key === "autosave") return value === "off" || value === "delay" || value === "focus";
+  if (key === "autosave.delay") return inRange(value, 1, 600);
   if (key === "style") return typeof value === "string" && value.length > 0;
   if (key === "split.ratio") return typeof value === "number" && value >= 0.15 && value <= 0.85;
   if (key === "outline.width") return typeof value === "number" && Number.isFinite(value) && value > 0;

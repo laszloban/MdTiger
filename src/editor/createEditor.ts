@@ -12,12 +12,15 @@ import { foldingExtensions } from "./folding";
 import { listShiftTab, listTab } from "./lists";
 import { livePreview } from "./livePreview";
 import { markdownSupport } from "./markdownSupport";
+import { spellcheckExtension } from "./spelling";
 
 export interface EditorOptions {
   /** `editor.lineNumbers` */
   lineNumbers: boolean;
   /** `experimental.livePreview` */
   livePreview: boolean;
+  /** `editor.spellcheck` (S17; absent means off) */
+  spellcheck?: boolean;
 }
 
 /** Line numbers can be switched on and off in a live editor (the settings panel does). */
@@ -89,6 +92,7 @@ export function createEditorState(
       fenceLanguageSupport(),
       lineNumberSlot.of(options.lineNumbers ? lineNumbers() : []),
       options.livePreview ? livePreview((u) => u) : [],
+      spellcheckExtension(options.spellcheck === true),
       ...extra,
     ],
   });

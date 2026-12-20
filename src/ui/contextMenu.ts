@@ -68,7 +68,15 @@ export function contextEntries(spot: MenuSpot): MenuEntry[][] {
       { id: "select-all", label: "Select all", command: "edit.selectAll" },
     ];
     groups.push(g);
-    if (spot.editor.inTable) groups.push([{ id: "standardize-table", label: "Standardize table", command: "table.standardize" }]);
+    if (spot.editor.inTable) {
+      groups.push([
+        { id: "table-row-below", label: "Insert row below", command: "table.rowBelow" },
+        { id: "table-col-right", label: "Insert column right", command: "table.colRight" },
+        { id: "table-delete-row", label: "Delete row", command: "table.deleteRow" },
+        { id: "table-delete-col", label: "Delete column", command: "table.deleteCol" },
+        { id: "standardize-table", label: "Standardize table", command: "table.standardize" },
+      ]);
+    }
   }
   if (spot.rendered) {
     const g: MenuEntry[] = [];

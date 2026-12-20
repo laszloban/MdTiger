@@ -24,10 +24,11 @@ describe("context menu entries", () => {
     expect(contextEntries({ editor: { selection: true, inTable: false } })[0].map((e) => !!e.disabled)).toEqual([false, false, false, false]);
   });
 
-  it("the editor inside a table also offers Standardize table, as a command", () => {
+  it("the editor inside a table also offers the row and column edits and Standardize table, as commands", () => {
     const g = contextEntries({ editor: { selection: false, inTable: true } });
     expect(g).toHaveLength(2);
-    expect(g[1]).toEqual([{ id: "standardize-table", label: "Standardize table", command: "table.standardize" }]);
+    expect(g[1].map((e) => e.command)).toEqual(["table.rowBelow", "table.colRight", "table.deleteRow", "table.deleteCol", "table.standardize"]);
+    expect(g[1][4]).toEqual({ id: "standardize-table", label: "Standardize table", command: "table.standardize" });
   });
 
   it("rendered text: Select all, and Copy only with a selection", () => {

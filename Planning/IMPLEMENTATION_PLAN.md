@@ -33,7 +33,7 @@ checked it; then it is committed and pushed.
 | S14 | Rendering extras: alerts, Mermaid colours and zoom | Not started | | |
 | S15 | Clipboard: rich text in and out, pasted images | Not started | | |
 | S16 | HTML export and code-block extras | Not started | | |
-| S17 | Editing extras: table structure, search all tabs, autosave, spelling | Not started | | |
+| [S17](steps/S17-editing-extras.md) | Editing extras: table structure, search all tabs, autosave, spelling | Done, awaiting verification | | 8 (S17-01 to S17-08) |
 | S18 | Live preview | Not started | | |
 
 Status values: *Not started* → *In progress* → *Done, awaiting verification*

@@ -3,8 +3,18 @@
 // the same bar. See src/editor/find.ts for the source backend.
 
 import { shortcutTitle } from "./shortcutTitles";
-import { CaseSensitive, ChevronDown, ChevronRight, ChevronUp, createElement, Regex, WholeWord, X } from "lucide";
+import { CaseSensitive, ChevronDown, ChevronRight, ChevronUp, createElement, Files, Regex, WholeWord, X } from "lucide";
 import type { FindBackend, FindOptions } from "../editor/find";
+import type { FindAllResult } from "../editor/findAll";
+import { renderFindAll, type FindAllPick } from "./findAll";
+
+/** Search all open tabs (FR-SEARCH-02, S17): the app runs the search and shows a picked match. */
+export interface FindAllHooks {
+  search(options: FindOptions): FindAllResult;
+  activeId(): string | null;
+  /** Shows the match; resolves when the tab switch and the scroll are done. */
+  pick(p: FindAllPick): void | Promise<void>;
+}
 
 export interface FindBarContext {
   backend: FindBackend;
@@ -14,10 +24,11 @@ export interface FindBarContext {
   setStatus(text: string): void;
   /** Called when the bar opens (so other docked bars can close). */
   onOpen(): void;
+  allTabs?: FindAllHooks;
 }
 
 export interface FindBar {
-  open(opts?: { replace?: boolean }): void;
+  open(opts?: { replace?: boolean; allTabs?: boolean }): void;
   /** Hides the bar and clears the highlighting; focus goes back to the editor unless false. */
   close(focusEditor?: boolean): void;
   readonly isOpen: boolean;
@@ -25,6 +36,8 @@ export interface FindBar {
   prev(): void;
   /** The active document changed: apply the query to the new editor. */
   retarget(): void;
+  /** The open tabs or their text changed: refresh the all-tabs result list if it shows (debounced). */
+  refreshAll(): void;
 }
 
 export const COUNT_DELAY_MS = 150;
@@ -91,9 +104,15 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
   const prevBtn = iconButton("find-prev", "Previous match (Shift+F3)", ChevronUp);
   const nextBtn = iconButton("find-next", "Next match (F3)", ChevronDown);
   const closeBtn = iconButton("find-close", "Close (Esc)", X);
+  const allBtn = iconButton("find-all-tabs", "Search all open tabs", Files, true);
+  shortcutTitle(allBtn, "Search all open tabs", "find.allTabs");
   const row1 = document.createElement("div");
   row1.className = "find-row";
-  row1.append(toggleReplace, search, caseBtn, wordBtn, regexBtn, count, prevBtn, nextBtn, closeBtn);
+  row1.append(toggleReplace, search, caseBtn, wordBtn, regexBtn, ...(ctx.allTabs ? [allBtn] : []), count, prevBtn, nextBtn, closeBtn);
+  const allList = document.createElement("div");
+  allList.id = "find-all-results";
+  allList.className = "find-all-results";
+  allList.hidden = true;
 
   const sourceCount = document.createElement("span");
   sourceCount.id = "find-source-count";
@@ -109,7 +128,7 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
   spacer.className = "find-spacer";
   row2.append(spacer, replace, replaceOne, replaceAllBtn, sourceCount);
 
-  bar.append(row1, row2);
+  bar.append(row1, row2, allList);
   dock.append(bar);
 
   const flags = { caseSensitive: false, wholeWord: false, regexp: false };
@@ -145,10 +164,60 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
     if (!bar.hidden) schedule();
   });
 
+  // ---- all open tabs (S17)
+  let allOn = false;
+  let allTimer: ReturnType<typeof setTimeout> | null = null;
+  const refreshAllNow = () => {
+    if (allTimer) clearTimeout(allTimer);
+    allTimer = null;
+    if (!allOn || bar.hidden || !ctx.allTabs) return;
+    const hooks = ctx.allTabs;
+    // A row that has the focus keeps it across the refresh (picking a row switches tabs, which refreshes the list).
+    const focused = allList.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const top = allList.scrollTop;
+    renderFindAll(allList, hooks.search(options()), search.value !== "", hooks.activeId(), (p) => {
+      // The tab switch gives its view the focus: the picked row takes it back, so the next one is one Arrow key away.
+      void Promise.resolve(hooks.pick(p)).then(() => focusRow(p.docId, String(p.from)));
+    });
+    allList.scrollTop = top;
+    if (focused) focusRow(focused.dataset.doc, focused.dataset.from);
+  };
+  const focusRow = (doc: string | undefined, from: string | undefined) => {
+    if (bar.hidden || !allOn) return;
+    const row = [...allList.querySelectorAll<HTMLElement>(".find-all-row")].find((b) => b.dataset.doc === doc && b.dataset.from === from);
+    row?.focus({ preventScroll: true });
+  };
+  const scheduleAll = () => {
+    if (!allOn || allTimer) return;
+    allTimer = setTimeout(refreshAllNow, COUNT_DELAY_MS);
+  };
+  const setAllTabs = (on: boolean) => {
+    allOn = on && !!ctx.allTabs;
+    allBtn.setAttribute("aria-pressed", String(allOn));
+    allBtn.classList.toggle("active", allOn);
+    allList.hidden = !allOn;
+    if (allOn) refreshAllNow();
+    else allList.replaceChildren();
+  };
+  allBtn.addEventListener("click", () => {
+    setAllTabs(!allOn);
+    search.focus();
+  });
+  allList.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const rows = [...allList.querySelectorAll<HTMLElement>(".find-all-row")];
+    const i = rows.indexOf(document.activeElement as HTMLElement);
+    if (i < 0) return;
+    e.preventDefault();
+    if (e.key === "ArrowUp" && i === 0) search.focus();
+    else rows[Math.min(rows.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)))].focus();
+  });
+
   const apply = (reveal: boolean) => {
     backend.setQuery(options());
     if (reveal && search.value !== "") backend.reveal();
     refresh();
+    if (allOn) refreshAllNow();
   };
 
   const setReplaceVisible = (visible: boolean) => {
@@ -163,11 +232,12 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
     get isOpen() {
       return !bar.hidden;
     },
-    open({ replace: withReplace = false } = {}) {
+    open({ replace: withReplace = false, allTabs = false } = {}) {
       ctx.onOpen();
       const sel = ctx.selectedText();
       bar.hidden = false;
       if (withReplace) setReplaceVisible(true);
+      if (allTabs) setAllTabs(true);
       if (sel !== null) search.value = sel;
       search.focus();
       search.select();
@@ -178,6 +248,8 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
       bar.hidden = true;
       if (countTimer) clearTimeout(countTimer);
       countTimer = null;
+      if (allTimer) clearTimeout(allTimer);
+      allTimer = null;
       backend.clear();
       if (focusEditor) ctx.focusEditor();
     },
@@ -196,6 +268,9 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
     retarget() {
       if (bar.hidden) return;
       apply(false);
+    },
+    refreshAll() {
+      if (!bar.hidden) scheduleAll();
     },
   };
 
@@ -246,6 +321,12 @@ export function mountFindBar(dock: HTMLElement, ctx: FindBarContext): FindBar {
         e.preventDefault();
         search.focus();
         search.select();
+      }
+    } else if (e.key === "ArrowDown" && e.target === search && allOn) {
+      const first = allList.querySelector<HTMLElement>(".find-all-row");
+      if (first) {
+        e.preventDefault();
+        first.focus();
       }
     } else if (e.key === "Enter" && !e.ctrlKey && !e.altKey && !e.metaKey) {
       if (e.target === search) {

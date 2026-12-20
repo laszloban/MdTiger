@@ -21,6 +21,8 @@ export interface PrintDeps {
   isDark(): boolean;
   /** Opens a file or folder with the OS (a recorder in test mode). */
   openPath(path: string): Promise<void>;
+  /** Shows a file in the file manager, selected (a recorder in test mode; S17, S11-02). */
+  revealPath(path: string): Promise<void>;
   /** Test hook: the path the save dialog would have returned. */
   overrides?: { nextPdfPath: string | null };
 }
@@ -162,7 +164,7 @@ export function mountPrinting(d: PrintDeps): Printing {
     const path = target;
     d.layout.notify(`Exported to ${name}`, [
       { label: "Open", run: () => void d.openPath(path).catch((e) => log.warn(`cannot open ${path}: ${e}`)) },
-      ...(dir ? [{ label: "Show in folder", run: () => void d.openPath(dir).catch((e) => log.warn(`cannot open ${dir}: ${e}`)) }] : []),
+      ...(dir ? [{ label: "Show in folder", run: () => void d.revealPath(path).catch((e) => log.warn(`cannot show ${path} in its folder: ${e}`)) }] : []),
     ]);
   }
 

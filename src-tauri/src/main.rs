@@ -414,6 +414,8 @@ mod capability_tests {
             .collect();
         assert!(perms.iter().any(|p| p == "opener:allow-open-url"));
         assert!(perms.iter().any(|p| p == "opener:allow-default-urls"));
+        // "Show in folder" selects the file (S17, S11-02).
+        assert!(perms.iter().any(|p| p == "opener:allow-reveal-item-in-dir"));
     }
 
     /// The installer registers the ProgId the app compares against (system::PROG_ID) for both extensions.

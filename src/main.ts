@@ -15,17 +15,21 @@ import { AppStateStore, persistableSession } from "./core/state";
 import { addRecent, cleanRecent, removeRecent } from "./core/recent";
 import { Workspace, type CloseChoice } from "./core/workspace";
 import { SourceFindBackend } from "./editor/find";
+import { findInDocs } from "./editor/findAll";
 import { RenderedFindBackend } from "./render/findRendered";
 import { FindRouter, type FindSide } from "./ui/findRouter";
 import { NavHistory, type NavEntry } from "./core/history";
 import { mountPrinting } from "./ui/printing";
 import { setLineNumbers } from "./editor/createEditor";
+import { setSpellcheck } from "./editor/spelling";
+import { Autosave } from "./core/autosave";
 import { applyFormat, FORMAT_COMMANDS, type FormatHost, registerFormatCommands } from "./editor/formatCommands";
 import { codeBlocker } from "./editor/formatting";
 import { insertTable } from "./editor/tables";
 import { detectHost } from "./host";
 import type { HostEvent } from "./host/host";
 import { redo, undo } from "@codemirror/commands";
+import type { EditorState } from "@codemirror/state";
 import { showDialog, isDialogOpen } from "./ui/dialog";
 import { mountFindBar } from "./ui/findBar";
 import { formattingBlocker, mountFormatToolbar } from "./ui/formatToolbar";
@@ -83,11 +87,12 @@ async function main(): Promise<void> {
   const overrides = testMode ? { nextPickPath: null as string[] | null, nextSavePath: null as string | null, nextPdfPath: null as string | null } : undefined;
 
   // Opening links (S05). In test mode the opener is replaced by a recorder, so no browser or app starts.
-  const opened: { kind: "url" | "path"; target: string }[] = [];
+  const opened: { kind: "url" | "path" | "reveal"; target: string }[] = [];
   const opener = testMode
     ? {
         openUrl: async (target: string) => void opened.push({ kind: "url", target }),
         openPath: async (target: string) => void opened.push({ kind: "path", target }),
+        revealPath: async (target: string) => void opened.push({ kind: "reveal", target }),
       }
     : host;
   let panes: Panes | null = null;
@@ -199,7 +204,7 @@ async function main(): Promise<void> {
     modeChosen: (m) => state.setLastMode(m),
     recentFile: (p) => state.setRecent(addRecent(state.recent, p, settings.get("recent.max"))),
     persistSession: (s) => state.setSession(persistableSession(s)),
-    editorOptions: () => ({ lineNumbers: settings.get("editor.lineNumbers"), livePreview: settings.get("experimental.livePreview") }),
+    editorOptions: () => ({ lineNumbers: settings.get("editor.lineNumbers"), livePreview: settings.get("experimental.livePreview"), spellcheck: settings.get("editor.spellcheck") }),
     async confirmClose(doc, othersDirty): Promise<CloseChoice> {
       const buttons: { id: CloseChoice; label: string; primary?: boolean }[] = [{ id: "save", label: "Save", primary: true }];
       if (othersDirty > 0) buttons.push({ id: "saveAll", label: "Save all" });
@@ -215,6 +220,16 @@ async function main(): Promise<void> {
 
   mountTabs(layout.tabs, ws);
   mountViews(layout, ws, host);
+  // Autosave (S17, FR-FILE-09), off by default.
+  const autosave = new Autosave({
+    docs: () => ws.docs,
+    activeId: () => ws.activeId,
+    onChange: (cb) => ws.onChange(cb),
+    save: (d) => ws.save(d),
+    setting: (k) => settings.get(k),
+    onSetting: (k, cb) => void settings.onChange(k, cb),
+    onWindowBlur: (cb) => window.addEventListener("blur", cb),
+  });
 
   // ---- commands (a dialog freezes them all: they are disabled while it shows)
   const idle = () => !isDialogOpen();
@@ -232,10 +247,22 @@ async function main(): Promise<void> {
     layout,
     isDark: () => theme.effective() === "dark",
     openPath: (p) => opener.openPath(p),
+    revealPath: (p) => opener.revealPath(p),
     overrides,
   });
   commands.register({ id: "file.print", label: "Print…", shortcut: "Mod-p", enabled: hasDoc, run: () => printing.print() });
   commands.register({ id: "file.exportPdf", label: "Export to PDF…", enabled: hasDoc, run: () => printing.exportPdf() });
+  // Shows the saved file of the active tab in the file manager, selected (S17, S11-02).
+  commands.register({
+    id: "file.showInFolder",
+    label: "Show in folder",
+    enabled: () => hasDoc() && !!ws.active?.path,
+    whyDisabled: () => (!ws.active ? "Open a document first" : "Save the document first"),
+    run: () => {
+      const p = ws.active?.path;
+      if (p) void opener.revealPath(p).catch((e) => (log.warn(`cannot show ${p} in its folder: ${e}`), layout.setStatus("Cannot show the file in its folder")));
+    },
+  });
   commands.register({ id: "tab.close", label: "Close tab", shortcut: "Mod-w", altShortcuts: ["Mod-F4"], enabled: hasDoc, run: () => void ws.closeActive() });
   commands.register({ id: "tab.closeAll", label: "Close all tabs", enabled: hasDoc, run: () => void ws.closeAll() });
   commands.register({ id: "tab.closeOthers", label: "Close other tabs", enabled: () => idle() && ws.docs.length > 1, run: () => void ws.closeOthers() });
@@ -293,7 +320,26 @@ async function main(): Promise<void> {
     },
     setStatus: (t) => layout.setStatus(t),
     onOpen: () => goto.close(false),
+    // Search all open tabs (S17, FR-SEARCH-02): a picked match is selected in its tab and both views go there.
+    allTabs: {
+      search: (o) => findInDocs(ws.docs.map((d) => ({ id: d.id, title: d.title, state: d.view.state })), o),
+      activeId: () => ws.activeId,
+      async pick({ docId, from, to }) {
+        const d = ws.docs.find((x) => x.id === docId);
+        if (!d) return;
+        const before = here();
+        const switching = d !== ws.active;
+        if (switching) {
+          ws.activate(d.id);
+          await frames(2); // the tab switch restores its own scroll position in the next frame: jump after it
+        }
+        if (switching || farJump(d, from)) pushNav(before);
+        d.view.dispatch({ selection: { anchor: from, head: Math.min(to, d.view.state.doc.length) } });
+        panes?.jumpTo(d, from, { flash: true });
+      },
+    },
   });
+  ws.onChange(() => find.refreshAll());
   let lastActive: string | null = null;
   let lastFindMode: Mode | null = null;
   ws.onChange(() => {
@@ -319,6 +365,7 @@ async function main(): Promise<void> {
     if (find.isOpen && ws.active?.mode === "split") find.retarget();
   });
   commands.register({ id: "find.open", label: "Find", shortcut: "Mod-f", enabled: hasDoc, run: () => find.open() });
+  commands.register({ id: "find.allTabs", label: "Find in all tabs", shortcut: "Mod-Shift-f", enabled: hasDoc, run: () => find.open({ allTabs: true }) });
   commands.register({ id: "find.replace", label: "Replace", shortcut: "Mod-h", enabled: hasDoc, run: () => find.open({ replace: true }) });
   commands.register({ id: "find.next", label: "Find next", shortcut: "F3", enabled: hasDoc, run: () => find.next() });
   commands.register({ id: "find.prev", label: "Find previous", shortcut: "Shift-F3", enabled: hasDoc, run: () => find.prev() });
@@ -441,9 +488,12 @@ async function main(): Promise<void> {
     clearRecent: () => state.setRecent([]),
   });
   settings.onChange("recent.max", (n) => state.setRecent(cleanRecent(state.recent, n)));
-  // Line numbers apply to the open tabs at once.
+  // Line numbers and spell checking apply to the open tabs at once.
   settings.onChange("editor.lineNumbers", (on) => {
     for (const d of ws.docs) setLineNumbers(d.view, on);
+  });
+  settings.onChange("editor.spellcheck", (on) => {
+    for (const d of ws.docs) setSpellcheck(d.view, on);
   });
 
   let styleChoices = await appearance.styles();
@@ -508,6 +558,7 @@ async function main(): Promise<void> {
     { command: "file.saveAs" },
     { command: "file.print", separator: true },
     { command: "file.exportPdf" },
+    { command: "file.showInFolder" },
     { command: "tab.close", separator: true },
     { command: "tab.closeOthers" },
     { command: "tab.closeAll" },
@@ -666,14 +717,14 @@ async function main(): Promise<void> {
   commands.onShortcutsChange(() => formatToolbar.sync());
 
   // Why a command is unavailable, for the palette's greyed entries.
-  const formatWhy = (id: string) => () => {
+  const formatWhy = (id: string, why?: (s: EditorState) => string | null) => () => {
     const blocked = formattingBlocker(!!ws.active, ws.active?.mode ?? null);
     if (blocked) return blocked;
-    return ws.active ? codeBlocker(ws.active.view.state)(id) : null;
+    return ws.active ? (codeBlocker(ws.active.view.state)(id) ?? why?.(ws.active.view.state) ?? null) : null;
   };
   for (const def of FORMAT_COMMANDS) {
     const c = commands.get(def.id);
-    if (c) c.whyDisabled = formatWhy(def.id);
+    if (c) c.whyDisabled = formatWhy(def.id, def.why);
   }
   for (const c of commands.list()) {
     c.whyDisabled ??= () => (!ws.active ? "Open a document first" : "Not available now");
@@ -769,6 +820,7 @@ async function main(): Promise<void> {
     handle.external = external;
     handle.printing = printing;
     handle.nav = nav;
+    handle.autosave = autosave;
     // Pretends the machine slept for `ms`: the next tick of the resume detector sees the gap.
     handle.simulateResume = (ms = 60000) => {
       clockSkew += ms;

@@ -254,7 +254,7 @@ export function mountSettingsPanel(deps: SettingsPanelDeps): SettingsPanel {
     return s;
   }
 
-  function numberInput(id: string, key: "font.size" | "content.width" | "zoom" | "recent.max" | "pdf.margins", min: number, max: number, apply?: (n: number) => void): HTMLInputElement {
+  function numberInput(id: string, key: "font.size" | "content.width" | "zoom" | "recent.max" | "pdf.margins" | "autosave.delay", min: number, max: number, apply?: (n: number) => void): HTMLInputElement {
     const i = el("input", { id, type: "number", min: String(min), max: String(max), step: "1" });
     const sync = () => {
       if (document.activeElement !== i) i.value = String(settings.get(key));
@@ -284,7 +284,7 @@ export function mountSettingsPanel(deps: SettingsPanelDeps): SettingsPanel {
     return i;
   }
 
-  function checkbox(id: string, key: "editor.lineNumbers" | "code.wrap" | "session.reopen" | "defaultApp.ask"): HTMLInputElement {
+  function checkbox(id: string, key: "editor.lineNumbers" | "code.wrap" | "session.reopen" | "defaultApp.ask" | "editor.spellcheck"): HTMLInputElement {
     const c = el("input", { id, type: "checkbox" });
     const sync = () => {
       c.checked = settings.get(key);
@@ -350,10 +350,29 @@ export function mountSettingsPanel(deps: SettingsPanelDeps): SettingsPanel {
     );
     sec.append(row("Line numbers", checkbox("set-line-numbers", "editor.lineNumbers")));
     sec.append(row("Wrap long lines in code blocks", checkbox("set-code-wrap", "code.wrap")));
+    sec.append(
+      row(
+        "Spell checking",
+        checkbox("set-spellcheck", "editor.spellcheck"),
+        "Underlines misspelled words in Source and Split, with the system's dictionaries (English, Hungarian and the other languages set up in the system). Code and links are not checked.",
+      ),
+    );
   }
 
   function buildFiles(sec: HTMLElement): void {
     sec.append(row("Reopen the last session", checkbox("set-session-reopen", "session.reopen"), "When MdTiger starts without a file, its tabs come back."));
+    sec.append(
+      row(
+        "Autosave",
+        select("set-autosave", "autosave", [
+          { value: "off", label: "Off" },
+          { value: "delay", label: "After a pause in typing" },
+          { value: "focus", label: "When leaving the tab or the window" },
+        ]),
+        "Saves documents that already have a file. Untitled documents, and documents changed or deleted on disk, are never saved on their own.",
+      ),
+    );
+    sec.append(row("Autosave pause (s)", numberInput("set-autosave-delay", "autosave.delay", 1, 600)));
     sec.append(row("Recent files", numberInput("set-recent-max", "recent.max", 1, 50), "How many files the Open recent menu lists."));
     sec.append(row("", button("set-clear-recent", "Clear the recent files list", () => deps.clearRecent())));
   }

@@ -1,5 +1,5 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { openPath, openUrl } from "@tauri-apps/plugin-opener";
+import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { listen } from "@tauri-apps/api/event";
 import type { FileData, FileEvent, Host, HostEvent } from "./host";
 
@@ -68,6 +68,7 @@ export function createTauriHost(): Host {
     fileUrl: (path) => convertFileSrc(path),
     openUrl: (url) => openUrl(url),
     openPath: (path) => openPath(path),
+    revealPath: (path) => revealItemInDir(path),
     setWindowTheme(theme) {
       void invoke("set_window_theme", { theme }).catch(() => {});
     },
