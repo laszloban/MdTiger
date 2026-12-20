@@ -52,6 +52,10 @@ export interface Host {
   pickPdfPath(defaultName: string, dir: string | null): Promise<string | null>;
   /** Writes the shown page as a PDF with WebView2's PrintToPdf, using the print stylesheet (S11, FR-EXPORT-04). Rejects with a message. */
   exportPdf(path: string, options: PdfOptions): Promise<void>;
+  /** Native Save dialog for an exported diagram (S14): an SVG or PNG filter; `dir` as for `pickPdfPath`. Null if cancelled. */
+  pickExportPath(defaultName: string, ext: "svg" | "png", dir: string | null): Promise<string | null>;
+  /** Writes bytes to a file (atomic, like `writeFile`). Rejects with a message. */
+  writeBytes(path: string, bytes: Uint8Array): Promise<void>;
   /** Sets the native window title. */
   setTitle(title: string): void;
   /** True when the shell runs in test mode (MDTIGER_TEST=1). */

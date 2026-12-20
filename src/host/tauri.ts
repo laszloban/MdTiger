@@ -16,6 +16,9 @@ export function createTauriHost(): Host {
     pickSavePath: (defaultName) => invoke<string | null>("pick_save_path", { defaultName }),
     pickPdfPath: (defaultName, dir) => invoke<string | null>("pick_pdf_path", { defaultName, dir }),
     exportPdf: (path, options) => invoke<void>("export_pdf", { path, options }),
+    pickExportPath: (defaultName, ext, dir) => invoke<string | null>("pick_export_path", { defaultName, ext, dir }),
+    // Raw body: the bytes travel as they are, not as a JSON array of numbers. Header values are ASCII: the path is encoded.
+    writeBytes: (path, bytes) => invoke<void>("write_bytes", bytes, { headers: { "x-path": encodeURIComponent(path) } }),
     setTitle(title) {
       void invoke("set_title", { title }).catch(() => {});
     },

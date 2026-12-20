@@ -5,6 +5,7 @@
 
 mod clipboard;
 mod drafts;
+mod export;
 mod files;
 mod logging;
 mod pdf;
@@ -299,6 +300,8 @@ fn main() {
             files::pick_save_path,
             pdf::pick_pdf_path,
             pdf::export_pdf,
+            export::pick_export_path,
+            export::write_bytes,
             set_title,
             is_test_mode,
             close_ack,
@@ -344,6 +347,8 @@ fn main() {
             files::pick_save_path,
             pdf::pick_pdf_path,
             pdf::export_pdf,
+            export::pick_export_path,
+            export::write_bytes,
             set_title,
             is_test_mode,
             close_ack,
