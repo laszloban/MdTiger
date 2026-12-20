@@ -1,5 +1,4 @@
 // Paste decisions and insertion (S15, FR-EDIT-12, FR-LINK-04).
-// @vitest-environment jsdom
 
 import { undo } from "@codemirror/commands";
 import { ensureSyntaxTree } from "@codemirror/language";
