@@ -10,6 +10,7 @@ import type { AppStateStore } from "../core/state";
 import type { Workspace } from "../core/workspace";
 import type { Host } from "../host/host";
 import type { Layout } from "./layout";
+import { PRINT_DONE_EVENT } from "./theme";
 
 export interface PrintDeps {
   ws: Workspace;
@@ -51,8 +52,21 @@ export function dirName(path: string): string {
  *  document is printed with the light token set itself, so nothing depends on how the print engine evaluates `@media print`.
  *  Returns the function that puts the theme back; it is safe to call more than once. */
 export function forceLightTheme(root: HTMLElement = document.documentElement): () => void {
+  // `data-printing` holds the theme controller back while the print engine reports a light colour scheme (#13).
+  root.dataset.printing = "";
+  const printed = () => {
+    delete root.dataset.printing;
+    root.ownerDocument.defaultView?.dispatchEvent(new Event(PRINT_DONE_EVENT));
+  };
   const before = root.dataset.theme;
-  if (before === "light") return () => {};
+  if (before === "light") {
+    let ended = false;
+    return () => {
+      if (ended) return;
+      ended = true;
+      printed();
+    };
+  }
   root.dataset.theme = "light";
   // Printing changes what `prefers-color-scheme` reports (paper is light), which makes the theme code apply a fixed Dark
   // again: whoever sets the attribute while the printout is made is put back at once, before the next layout.
@@ -69,6 +83,7 @@ export function forceLightTheme(root: HTMLElement = document.documentElement): (
     done = true;
     guard?.disconnect();
     if (root.dataset.theme === "light" && before !== undefined) root.dataset.theme = before;
+    printed();
   };
 }
 

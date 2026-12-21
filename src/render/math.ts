@@ -189,7 +189,7 @@ export class MathRenderer {
 export function sourceWithDelimiters(el: HTMLElement): string {
   const tex = el.dataset.tex ?? "";
   if (el.dataset.fence) return "```math\n" + tex + "\n```";
-  return el.classList.contains("math-display") ? `$$${tex}$$` : `$${tex}$`;
+  return el.classList.contains("math-display") || el.dataset.dollars === "2" ? `$$${tex}$$` : `$${tex}$`;
 }
 
 /**

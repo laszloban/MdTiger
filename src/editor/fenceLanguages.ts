@@ -41,9 +41,10 @@ export function languageFor(lang: string): LanguageDescription | null {
   );
 }
 
-/** `mermaid` is drawn by the app itself, so it is known without a language parser. */
+/** `mermaid` and `math` (TeX, S13) are drawn by the app itself, so they are known without a language parser. */
+const APP_DRAWN = new Set(["mermaid", "math"]);
 export function isKnownLanguage(tag: string): boolean {
-  return tag.toLowerCase() === "mermaid" || languageFor(tag) !== null;
+  return APP_DRAWN.has(tag.toLowerCase()) || languageFor(tag) !== null;
 }
 
 // ------------------------------------------------------------ the list
@@ -90,6 +91,8 @@ export function fenceLanguages(): readonly FenceLanguage[] {
     return { tag, name: d.name, aliases, search: [tag, d.name, ...aliases] };
   });
   list.push({ tag: "mermaid", name: "Mermaid", aliases: [], search: ["mermaid", "Mermaid"] });
+  // A ```math block is TeX math drawn with MathJax (S13, #14); "tex" and "latex" are found too, but they insert `math`.
+  list.push({ tag: "math", name: "Math (TeX)", aliases: [], search: ["math", "Math (TeX)", "tex", "latex", "mathtex"] });
   list.sort((a, b) => a.tag.localeCompare(b.tag));
   return list;
 }
