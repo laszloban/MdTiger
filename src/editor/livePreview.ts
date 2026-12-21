@@ -394,8 +394,10 @@ class MathWidget extends WidgetType {
   }
   toDOM(view: EditorView) {
     const span = document.createElement("span");
-    span.className = this.display ? "math-display lp-math" : "math-inline lp-math";
+    // `$$…$$` inside a line flows with the text, as in the Rendered view (#14).
+    span.className = "math-inline lp-math";
     span.dataset.tex = this.tex;
+    if (this.display) span.dataset.dollars = "2";
     span.textContent = this.source;
     void this.ctx.mathRenderer(view.scrollDOM).then((m) => m.decorate([span]));
     cursorOnPress(span, view);

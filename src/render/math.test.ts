@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { createEditorState } from "../editor/createEditor";
 import { previewTex, TEX_COMMANDS } from "../editor/texCommands";
 import { MATH_HELP } from "../ui/mathHelpContent";
-import { applyMath, mathSelectionText, mathTypesetCount, MathRenderer, typeset } from "./math";
+import { applyMath, mathSelectionText, mathTypesetCount, MathRenderer, sourceWithDelimiters, typeset } from "./math";
 import { RenderedView } from "./view";
 
 function render(text: string): { view: RenderedView; el: HTMLElement; state: EditorState } {
@@ -75,8 +75,11 @@ describe("rendered elements", () => {
     const inline = el.querySelector<HTMLElement>("span.math-inline")!;
     expect(inline.dataset.tex).toBe("x^2");
     expect(src.slice(+inline.dataset.from!, +inline.dataset.to!)).toBe("$x^2$");
-    const inDisplay = el.querySelector<HTMLElement>("p span.math-display")!;
+    // `$$…$$` inside a paragraph flows with the text (#14), and copies with its two dollars.
+    expect(el.querySelector("p .math-display")).toBeNull();
+    const inDisplay = el.querySelector<HTMLElement>('p span.math-inline[data-dollars="2"]')!;
     expect(inDisplay.dataset.tex).toBe("y");
+    expect(sourceWithDelimiters(inDisplay)).toBe("$$y$$");
     const blocks = el.querySelectorAll<HTMLElement>("div.math-display");
     expect(blocks).toHaveLength(2);
     expect(blocks[0].dataset.tex).toBe("\\frac{a}{b}");

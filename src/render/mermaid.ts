@@ -172,6 +172,9 @@ export function onMermaidClick(target: Element): boolean {
   return false;
 }
 
+/** A finished diagram whose picture is out of date (the theme changed): re-rendered like a pending one, but shown meanwhile. */
+const isStale = (b: HTMLElement) => b.dataset.state === "done" && "stale" in b.dataset;
+
 /** Renders `.mermaid-block`s when they come near the viewport of `scroller`. */
 export class MermaidRenderer {
   private observer: IntersectionObserver | null = null;
@@ -180,7 +183,7 @@ export class MermaidRenderer {
   constructor(private readonly scroller: HTMLElement) {}
 
   observe(block: HTMLElement): void {
-    if (block.dataset.state !== "pending") return;
+    if (block.dataset.state !== "pending" && !isStale(block)) return;
     if (this.blocks.size > 500) for (const b of this.blocks) if (!b.isConnected) this.blocks.delete(b);
     this.blocks.add(block);
     if (typeof IntersectionObserver === "undefined") {
@@ -202,13 +205,20 @@ export class MermaidRenderer {
 
   /** Renders (or re-renders) one block now. */
   async render(block: HTMLElement): Promise<void> {
-    if (block.dataset.state === "rendering") return;
-    block.dataset.state = "rendering";
+    if (block.dataset.state === "rendering" || "busy" in block.dataset) return;
+    // A diagram that is only re-rendered (the theme changed) keeps showing its old picture until the new one is there, so the
+    // source never shows instead of it, e.g. in a print preview that lays the page out meanwhile (#13).
+    const stale = isStale(block);
+    if (stale) block.dataset.busy = "";
+    else block.dataset.state = "rendering";
     const source = blockCode(block);
     const theme = currentMermaidTheme();
     const diagram = block.querySelector<HTMLElement>(".mermaid-svg");
     const error = block.querySelector<HTMLElement>(".mermaid-error");
-    if (!diagram || !error) return;
+    if (!diagram || !error) {
+      delete block.dataset.busy;
+      return;
+    }
     try {
       const svg = await renderSvg(source, theme);
       // The block may have been edited or dropped while Mermaid worked.
@@ -216,6 +226,7 @@ export class MermaidRenderer {
       diagram.innerHTML = svg;
       error.hidden = true;
       block.dataset.state = "done";
+      delete block.dataset.stale;
     } catch (e) {
       // FR-MERMAID-02: the message and the source; the rest of the document is unaffected.
       const msg = e instanceof Error ? e.message : String(e);
@@ -224,6 +235,9 @@ export class MermaidRenderer {
       diagram.replaceChildren();
       block.dataset.state = "error";
       delete block.dataset.show;
+      delete block.dataset.stale;
+    } finally {
+      delete block.dataset.busy;
     }
   }
 
@@ -234,14 +248,14 @@ export class MermaidRenderer {
     const blocks = Array.from(this.scroller.querySelectorAll<HTMLElement>(".mermaid-block"));
     for (const b of blocks) {
       if (!b.querySelector(".mermaid-svg")) continue; // chrome not added yet (cannot happen after a render)
-      if (b.dataset.state === "pending") {
+      if (b.dataset.state === "pending" || isStale(b)) {
         this.observer?.unobserve(b);
         await this.render(b);
       }
     }
     // A diagram that is being rendered (it came into view just now) is waited for.
     const deadline = Date.now() + 15_000;
-    while (blocks.some((b) => b.dataset.state === "rendering") && Date.now() < deadline) await new Promise((r) => setTimeout(r, 30));
+    while (blocks.some((b) => b.dataset.state === "rendering" || "busy" in b.dataset) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 30));
     for (const b of blocks) {
       b.querySelector(":scope > .mermaid-print")?.remove();
       if (!light || b.dataset.state !== "done") continue;
@@ -265,7 +279,10 @@ export class MermaidRenderer {
         continue;
       }
       if (b.dataset.state === "rendering") continue;
-      b.dataset.state = "pending";
+      // A finished diagram stays on screen (and in a print preview) while its new picture is made.
+      if (b.dataset.state === "done") b.dataset.stale = "";
+      else b.dataset.state = "pending";
+      this.observer?.unobserve(b);
       this.observe(b);
     }
   }

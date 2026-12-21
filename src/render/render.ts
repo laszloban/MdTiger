@@ -309,10 +309,10 @@ export function renderBlock(ctx: RenderContext, top: SyntaxNode, bare = false): 
         return `<sup class="footnote-ref"><a href="#fn-${esc(label)}" id="${esc(id)}"${pos(n)}>${num}</a></sup>`;
       }
       case "InlineMath": {
-        // Typeset later (math.ts); until then, and if it fails, the source shows. A span even for display
-        // math: a <div> would end the paragraph.
+        // Typeset later (math.ts); until then, and if it fails, the source shows. `$$…$$` inside a paragraph flows
+        // with the text like `$…$` (#14); `data-dollars` keeps its delimiters for copy.
         const m = mathSource(n, src);
-        return `<span class="${m.display ? "math-display" : "math-inline"}"${pos(n)} data-tex="${esc(m.tex)}">${esc(slice(n))}</span>`;
+        return `<span class="math-inline"${pos(n)} data-tex="${esc(m.tex)}"${m.display ? ` data-dollars="2"` : ""}>${esc(slice(n))}</span>`;
       }
       case "Escape":
         return esc(slice(n).slice(1));
