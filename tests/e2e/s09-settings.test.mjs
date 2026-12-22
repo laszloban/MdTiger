@@ -844,10 +844,10 @@ describe("S09 settings, palette and integration", () => {
     const app = await start({ files: [fixture("plain.md")] });
     await app.waitFor(`!!${ws}.active`);
     assert.equal(await E(app, `document.getElementById('mode-split').title`), "Split (Ctrl+3)");
-    assert.equal(await E(app, `document.getElementById('outline-toggle').title`), "Outline (Ctrl+Shift+O)");
+    assert.equal(await E(app, `document.getElementById('panel-tab-outline').title`), "Outline (Ctrl+Shift+O)");
     await E(app, `window.__mdtiger.settings.set('keys', { 'view.split': 'Alt-s', 'outline.toggle': null, 'format.bold': 'Mod-Shift-b' })`);
     await app.waitFor(`document.getElementById('mode-split').title === 'Split (Alt+S)'`);
-    assert.equal(await E(app, `document.getElementById('outline-toggle').title`), "Outline");
+    assert.equal(await E(app, `document.getElementById('panel-tab-outline').title`), "Outline");
     await setMode(app, "source");
     await app.waitFor(`document.getElementById('fmt-bold').title === 'Bold (Ctrl+Shift+B)'`);
     await E(app, `window.__mdtiger.settings.set('keys', {})`);

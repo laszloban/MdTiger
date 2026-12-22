@@ -36,6 +36,7 @@ checked it; then it is committed and pushed.
 | [S17](steps/S17-editing-extras.md) | Editing extras: table structure, search all tabs, autosave, spelling | Done, awaiting verification | | 8 (S17-01 to S17-08) |
 | [S18](steps/S18-live-preview.md) | Live preview | Done, awaiting verification | | 8 (S18-01 to S18-08) |
 | S19 | winget submission | Done, awaiting verification | | 2 (S19-01, S19-02, in §9) |
+| [S20](steps/S20-folder-browser.md) | Folder browser: a Files tab in the side panel | Done, awaiting verification | | 4 (S20-01 to S20-04) |
 
 Status values: *Not started* → *In progress* → *Done, awaiting verification*
 → *Verified*. Only the user sets *Verified*.
@@ -235,6 +236,7 @@ are not started. Step documents are written when a step starts.
 | S17 Editing extras | FR-TABLE-04, FR-SEARCH-02, FR-FILE-09, FR-EDIT-09; "Show in folder" selects the file (S11-02) | |
 | S18 Live preview | FR-EDIT-04 | Uses the room NFR-09 kept. |
 | S19 winget submission (added 2026-12-20) | NFR-05 | `.github/workflows/winget.yml` submits each published release to `microsoft/winget-pkgs` with wingetcreate; needs the `WINGET_TOKEN` secret (`winget/README.md`). Homebrew was considered and dropped (2026-12-20): the official cask repository takes only signed and notarized apps. |
+| S20 Folder browser (added 2026-12-22) | FR-FILE-08 | Asked for by the owner; it was *Won't* for 1.0. Whether it ships in 1.1.0 or later is not decided. |
 
 NFR-07 (Linux and macOS) was met by the 1.0 release: the release workflow
 builds a universal macOS dmg and a Linux deb and AppImage. The end-to-end

@@ -11,6 +11,7 @@
 - Clipboard: paste rich text (Word, browsers) as Markdown, copy as rich text, paste an image (saved next to the document).
 - Export to a self-contained HTML file; line numbers for code blocks (setting); copy button for inline code.
 - Table structure edits (rows, columns, move, alignment), search across all open tabs, autosave and spell checking (both off by default).
+- Folder browser: a Files tab next to the outline shows the folder of the active file, or a folder you open (Open folder…, command line, drag and drop).
 - macOS (universal) and Linux (deb, AppImage) builds.
 - Each release is submitted to winget (`winget install MdTiger.MdTiger`).
 

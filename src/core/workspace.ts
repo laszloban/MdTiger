@@ -51,6 +51,8 @@ export interface WorkspaceDeps {
   persistSession?(session: Session): void;
   /** A file was opened by the user or saved under a new name: it goes on the recent list (FR-FILE-07). */
   recentFile?(path: string): void;
+  /** The user opened this file, also when its tab was open (and active) already. Unlike `recentFile`, not for a save. */
+  fileOpened?(path: string): void;
   /** The user chose a view mode for a tab: the "last used mode" (FR-APP-04). */
   modeChosen?(mode: Mode): void;
   /** Called for every new tab, after its views exist: gives the rendered view its interactive side (S05). */
@@ -356,7 +358,10 @@ export class Workspace {
     const existing = this.findByPath(path);
     if (existing) {
       if (opts.activate !== false) this.activate(existing.id);
-      if (!opts.quiet) this.d.recentFile?.(path);
+      if (!opts.quiet) {
+        this.d.recentFile?.(path);
+        this.d.fileOpened?.(existing.path ?? path);
+      }
       return existing;
     }
     let data;
@@ -412,6 +417,7 @@ export class Workspace {
     if (!opts.quiet) {
       log.info(`opened ${path}`);
       this.d.recentFile?.(path);
+      this.d.fileOpened?.(path);
     }
     return doc;
   }

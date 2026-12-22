@@ -36,6 +36,8 @@ import { bindShortcutTitles, refreshShortcutTitles, shortcutTitle } from "./ui/s
 import { mountModeSwitch } from "./ui/modeSwitch";
 import { mountPanes, type Panes } from "./ui/panes";
 import { mountOutline } from "./outline/outline";
+import { mountSidePanel } from "./ui/sidePanel";
+import type { FilesHandle } from "./files/files";
 import { foldAllSections, foldSectionAt, revealPosition, toggleSectionOfHeading, unfoldAllSections, unfoldSectionAt } from "./editor/folding";
 import { followLink } from "./render/links";
 import { ExternalChanges } from "./core/external";
@@ -86,7 +88,7 @@ async function main(): Promise<void> {
 
   const layout = buildLayout(document.getElementById("app")!, settings);
   const testMode = await host.testMode();
-  const overrides = testMode ? { nextPickPath: null as string[] | null, nextSavePath: null as string | null, nextPdfPath: null as string | null } : undefined;
+  const overrides = testMode ? { nextPickPath: null as string[] | null, nextSavePath: null as string | null, nextFolderPath: null as string | null, nextPdfPath: null as string | null } : undefined;
 
   // Opening links (S05). In test mode the opener is replaced by a recorder, so no browser or app starts.
   const opened: { kind: "url" | "path" | "reveal"; target: string }[] = [];
@@ -99,6 +101,8 @@ async function main(): Promise<void> {
     : host;
   let panes: Panes | null = null;
   let hoveredHref: string | null = null;
+  /** The Files tab, once it has been shown (S20). */
+  let files: Promise<FilesHandle> | null = null;
   // ---- navigation history (S11, FR-LINK-03)
   const nav = new NavHistory();
   let syncNavButtons = () => {};
@@ -205,6 +209,7 @@ async function main(): Promise<void> {
     },
     modeChosen: (m) => state.setLastMode(m),
     recentFile: (p) => state.setRecent(addRecent(state.recent, p, settings.get("recent.max"))),
+    fileOpened: (p) => void files?.then((f) => f.opened(p)),
     persistSession: (s) => state.setSession(persistableSession(s)),
     editorOptions: () => ({ lineNumbers: settings.get("editor.lineNumbers") }),
     async confirmClose(doc, othersDirty): Promise<CloseChoice> {
@@ -249,6 +254,17 @@ async function main(): Promise<void> {
   const hasDoc = () => idle() && !!ws.active;
   commands.register({ id: "file.new", label: "New", shortcut: "Mod-n", enabled: idle, run: () => void ws.newDoc() });
   commands.register({ id: "file.open", label: "Open…", shortcut: "Mod-o", enabled: idle, run: () => ws.openDialog() });
+  commands.register({
+    id: "file.openFolder",
+    label: "Open folder…",
+    enabled: idle,
+    async run() {
+      const picked = overrides?.nextFolderPath ?? (await host.pickFolder());
+      if (overrides) overrides.nextFolderPath = null;
+      if (picked !== null) await openFolder(picked);
+    },
+  });
+  commands.register({ id: "file.closeFolder", label: "Close folder", enabled: () => idle() && state.folder !== null, run: async () => (await loadFiles()).closeFolder() });
   commands.register({ id: "file.save", label: "Save", shortcut: "Mod-s", enabled: hasDoc, run: async () => void (await ws.save()) });
   commands.register({ id: "file.saveAs", label: "Save as…", shortcut: "Mod-Shift-s", enabled: hasDoc, run: async () => void (await ws.saveAs()) });
   // ---- print and PDF export (S11)
@@ -592,6 +608,8 @@ async function main(): Promise<void> {
   createMenu(layout.toolbar, commands, () => [
     { command: "file.new" },
     { command: "file.open" },
+    { command: "file.openFolder" },
+    { command: "file.closeFolder" },
     { command: "file.save", separator: true },
     { command: "file.saveAs" },
     { command: "file.print", separator: true },
@@ -707,8 +725,42 @@ async function main(): Promise<void> {
       panes!.jumpTo(doc, pos, opts);
     },
   };
-  const outline = mountOutline(layout, ws, settings, outlinePanes);
-  commands.register({ id: "outline.toggle", label: "Show or hide the outline", shortcut: "Mod-Shift-o", run: () => outline.toggle() });
+  const side = mountSidePanel(layout, settings);
+  const outline = mountOutline(side.panes.outline, layout, ws, settings, outlinePanes);
+  commands.register({ id: "outline.toggle", label: "Show or hide the outline", shortcut: "Mod-Shift-o", run: () => side.toggleTab("outline") });
+  commands.register({ id: "files.toggle", label: "Show or hide the files", shortcut: "Mod-Shift-e", run: () => side.toggleTab("files") });
+  commands.register({ id: "panel.toggle", label: "Show or hide the side panel", run: () => side.toggle() });
+  // ---- the Files tab (S20, FR-FILE-08): its code loads when the tab is first shown
+  const loadFiles = (): Promise<FilesHandle> =>
+    (files ??= import("./files/files").then((m) =>
+      m.mountFiles({
+        pane: side.panes.files,
+        host,
+        ws,
+        settings,
+        state,
+        async open(path) {
+          const before = here();
+          const doc = await ws.open(path);
+          if (doc && doc.id !== before?.tabId) pushNav(before);
+        },
+        focusDoc() {
+          const d = ws.active;
+          if (d?.mode === "rendered") d.rendered.el.focus({ preventScroll: true });
+          else d?.view.focus();
+        },
+        pickFolder: () => void commands.run("file.openFolder"),
+      }),
+    ));
+  const showFiles = () => {
+    if (settings.get("outline.visible") && settings.get("panel.tab") === "files") void loadFiles();
+  };
+  settings.onChange("outline.visible", showFiles);
+  settings.onChange("panel.tab", showFiles);
+  const openFolder = async (path: string) => {
+    side.show("files");
+    (await loadFiles()).openFolder(path);
+  };
   // Section folding (FR-NAV-09). No default shortcuts: CodeMirror's fold keys need Ctrl+Alt on a Hungarian layout.
   /** Where the reader is: the heading at the top of the rendered view, else the caret. */
   const foldPos = (d: Doc) => (d.mode === "rendered" ? panes!.topPos() : d.view.state.selection.main.head);
@@ -828,6 +880,7 @@ async function main(): Promise<void> {
   // ---- host events: second instance, drag and drop, window close
   const handleHostEvent = (e: HostEvent) => {
     log.info(`host event: ${e.type} ${e.path}`);
+    if (e.type === "folder") return void openFolder(e.path);
     // A file named by another launch is opened as asked; a dropped one must be Markdown.
     if (e.type === "open" || isMarkdownPath(e.path)) void ws.open(e.path);
     else layout.setStatus(`Not a Markdown file: ${fileName(e.path)}`);
@@ -865,6 +918,7 @@ async function main(): Promise<void> {
   if (testMode) {
     handle.testHooks = overrides;
     handle.outline = outline;
+    handle.files = loadFiles;
     handle.opened = opened;
     handle.state = state;
     handle.palette = palette;
@@ -888,6 +942,7 @@ async function main(): Promise<void> {
   // ---- what to open: the tabs of this page's previous life (renderer
   // restart), else the command-line files; the last one is active.
   if (!(await ws.restoreSession())) {
+    if (!settings.get("session.reopen")) state.setFolder(null); // the opened folder belongs to the last session
     const files = await host.initialFiles().catch((e) => {
       log.error(`cannot read the command-line files: ${e}`);
       return [] as string[];
@@ -895,7 +950,10 @@ async function main(): Promise<void> {
     if (files.length) await ws.openMany(files);
     // No files asked for: the tabs of the last session come back (FR-FILE-07), if the user wants that.
     else if (settings.get("session.reopen") && state.session) await ws.restorePersisted(state.session);
+    const folder = await host.initialFolder().catch(() => null);
+    if (folder !== null) void openFolder(folder);
   }
+  showFiles();
 
   // ---- settings.json edited on disk applies live (FR-APP-02): the shell's file watcher reports it (S10; it was polled before)
   let settingsMtime = await host.settingsMtime().catch(() => null);
@@ -926,6 +984,7 @@ async function main(): Promise<void> {
     log.info(`resume detected (timer gap ${Math.round(gapMs / 1000)} s): re-checking ${ws.docs.length} tab(s)`);
     await external.recheckAll();
     await appearance.recheck();
+    void files?.then((f) => f.refresh());
     await checkSettings();
     retryImages();
   };

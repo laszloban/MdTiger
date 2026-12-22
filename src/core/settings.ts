@@ -19,10 +19,16 @@ export function modeForNewDoc(defaultMode: ModeSetting): ModeSetting {
   return defaultMode === "rendered" ? "split" : defaultMode;
 }
 
+/** The tabs of the side panel (S20). */
+export type PanelTab = "outline" | "files";
+
 export interface Settings {
   theme: ThemeSetting;
+  /** The side panel is shown (its name is from before the panel had tabs, like the width's). */
   "outline.visible": boolean;
   "outline.width": number;
+  /** The tab of the side panel chosen last (S20). */
+  "panel.tab": PanelTab;
   /** The mode new tabs open in; `last` = the mode last chosen (kept in the app state). */
   defaultMode: DefaultModeSetting;
   /** Share of the width the source gets in Split mode (0.15 to 0.85). */
@@ -71,6 +77,7 @@ export const DEFAULTS: Readonly<Settings> = {
   theme: "system",
   "outline.visible": true,
   "outline.width": 260,
+  "panel.tab": "outline",
   defaultMode: "rendered",
   "split.ratio": 0.5,
   "editor.lineNumbers": false,
@@ -118,6 +125,7 @@ function valid(key: keyof Settings, value: unknown): boolean {
   if (key === "pdf.margins") return inRange(value, 0, 50);
   if (key === "autosave") return value === "off" || value === "delay" || value === "focus";
   if (key === "autosave.delay") return inRange(value, 1, 600);
+  if (key === "panel.tab") return value === "outline" || value === "files";
   if (key === "style") return typeof value === "string" && value.length > 0;
   if (key === "split.ratio") return typeof value === "number" && value >= 0.15 && value <= 0.85;
   if (key === "outline.width") return typeof value === "number" && Number.isFinite(value) && value > 0;

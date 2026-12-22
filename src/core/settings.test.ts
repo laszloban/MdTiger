@@ -39,10 +39,11 @@ describe("SettingsStore", () => {
   });
 
   it("ignores values of the wrong type", async () => {
-    const { host } = fakeHost({ theme: "purple", "outline.visible": "yes", "outline.width": -5 });
+    const { host } = fakeHost({ theme: "purple", "outline.visible": "yes", "outline.width": -5, "panel.tab": "search" });
     const s = new SettingsStore(host);
     await s.load();
     expect(s.get("theme")).toBe("system");
+    expect(s.get("panel.tab")).toBe("outline");
     expect(s.get("outline.visible")).toBe(true);
     expect(s.get("outline.width")).toBe(260);
   });

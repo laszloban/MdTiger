@@ -4,14 +4,34 @@ const SETTINGS_KEY = "mdtiger.settings";
 
 // Development host: runs in a normal browser against the Vite dev server,
 // which serves tests/fixtures. Saving stays in memory; settings go to
-// localStorage.
+// localStorage. The Files tree lists tests/fixtures through a small endpoint of
+// the dev server (vite.config.ts); "" is that folder.
 export function createBrowserHost(): Host {
   const written = new Map<string, string>();
+  let watched: string[] = [];
   return {
     name: "browser",
     async initialFiles() {
       const q = new URLSearchParams(location.search).get("file");
       return q ? [q] : [];
+    },
+    async initialFolder() {
+      return new URLSearchParams(location.search).get("folder");
+    },
+    async listDir(path) {
+      const r = await fetch(`./__list?dir=${encodeURIComponent(path)}`);
+      if (!r.ok) throw new Error(await r.text());
+      return r.json();
+    },
+    // No dialog here: always the sample folder.
+    async pickFolder() {
+      return "tree";
+    },
+    async watchDirs(paths) {
+      watched = paths;
+    },
+    onDirEvent(handler) {
+      setInterval(() => watched.forEach(handler), 2000);
     },
     async readFile(path) {
       if (written.has(path)) return { text: written.get(path)!, bom: false, lossy: false, mtime: Date.now() };

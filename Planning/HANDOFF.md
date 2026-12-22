@@ -246,7 +246,7 @@ Notes:
 | Extending Zettlr | Slow startup, no code-block copy, error dialogs after hibernate. |
 | WPF + WebView2 shell | Worked in the spike, but slower start and two UIs to maintain. |
 | A second Markdown library for rendering | One Lezer tree keeps offsets, scroll sync and live preview possible. |
-| Folder/workspace mode, file tree | Tabs cover the use (FR-FILE-08 Won't). |
+| Folder/workspace mode, file tree | Tabs cover the use (FR-FILE-08 Won't). Reopened by the owner in phase 2: [S20](steps/S20-folder-browser.md). |
 | `localStorage` for drafts | Lost with the WebView profile; drafts are files. |
 | `navigator.clipboard` / PowerShell for Paste | Permission prompt hangs / slow; `clipboard-win` crate instead. |
 | Code signing for 1.0 | Cost; SignPath Foundation later (OI-03). |

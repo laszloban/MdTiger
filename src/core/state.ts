@@ -18,6 +18,8 @@ export class AppStateStore {
   lastMode: Mode | null = null;
   /** The folder the last PDF was exported to (S11). */
   pdfDir: string | null = null;
+  /** The folder opened in the Files tab (S20). */
+  folder: string | null = null;
   /** The commands run from the palette most recently, newest first. */
   recentCommands: string[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -39,6 +41,7 @@ export class AppStateStore {
     this.recent = cleanRecent(raw?.recent, maxRecent);
     this.lastMode = isMode(raw?.lastMode) ? raw.lastMode : null;
     this.pdfDir = typeof raw?.pdfDir === "string" && raw.pdfDir ? raw.pdfDir : null;
+    this.folder = typeof raw?.folder === "string" && raw.folder ? raw.folder : null;
     this.session = parseSession(raw?.session);
     this.recentCommands = Array.isArray(raw?.recentCommands) ? raw.recentCommands.filter((x): x is string => typeof x === "string").slice(0, 8) : [];
   }
@@ -58,6 +61,12 @@ export class AppStateStore {
   setPdfDir(dir: string): void {
     if (this.pdfDir === dir) return;
     this.pdfDir = dir;
+    this.schedule();
+  }
+
+  setFolder(folder: string | null): void {
+    if (this.folder === folder) return;
+    this.folder = folder;
     this.schedule();
   }
 
@@ -83,7 +92,7 @@ export class AppStateStore {
       clearTimeout(this.timer);
       this.timer = null;
     }
-    const snapshot = { recent: this.recent, session: this.session, lastMode: this.lastMode, recentCommands: this.recentCommands, pdfDir: this.pdfDir };
+    const snapshot = { recent: this.recent, session: this.session, lastMode: this.lastMode, recentCommands: this.recentCommands, pdfDir: this.pdfDir, folder: this.folder };
     this.writing = this.writing.then(() => this.host.stateWrite(snapshot)).catch((e) => log.error(`state: save failed: ${e}`));
     return this.writing;
   }
