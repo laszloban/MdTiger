@@ -23,6 +23,7 @@
 ### Fixed
 
 - macOS: Print… (Cmd+P) opens the print dialog; before, nothing happened. It uses the margins set for PDF export.
+- macOS: a file or folder opened from Finder (double-click, Open With) or dropped on the Dock icon opens; before, MdTiger only started or came to the front.
 
 ## [1.0.0] - 2026-12-18
 
