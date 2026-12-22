@@ -16,7 +16,7 @@ export interface PrintDeps {
   ws: Workspace;
   settings: Pick<SettingsStore, "get">;
   state: Pick<AppStateStore, "pdfDir" | "setPdfDir">;
-  host: Pick<Host, "pickPdfPath" | "exportPdf" | "name" | "writeFile" | "fileUrl" | "pickExportPath">;
+  host: Pick<Host, "pickPdfPath" | "exportPdf" | "print" | "name" | "writeFile" | "fileUrl" | "pickExportPath">;
   layout: Pick<Layout, "setStatus" | "notify">;
   /** Whether the app is in the dark theme (diagrams get a light copy for print). */
   isDark(): boolean;
@@ -40,7 +40,9 @@ export interface Printing {
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const frames = (n: number) => new Promise<void>((r) => (function tick(i: number) { i <= 0 ? r() : requestAnimationFrame(() => tick(i - 1)); })(n));
+/** Waits for `n` frames, at most half a second: a covered window gets no frames on macOS, and must still print. */
+const frames = (n: number) =>
+  Promise.race([new Promise<void>((r) => (function tick(i: number) { i <= 0 ? r() : requestAnimationFrame(() => tick(i - 1)); })(n)), sleep(500)]);
 
 /** The folder part of a path (Windows or POSIX separators). */
 export function dirName(path: string): string {
@@ -113,7 +115,7 @@ export function mountPrinting(d: PrintDeps): Printing {
       };
       window.addEventListener("afterprint", end);
       try {
-        window.print();
+        await d.host.print(d.settings.get("pdf.margins"));
       } catch (e) {
         end();
         throw e;
