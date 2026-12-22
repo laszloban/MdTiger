@@ -122,6 +122,30 @@ fn show_main(app: &AppHandle) {
     }
 }
 
+/// The user opened something from outside: the window comes up, also when it is minimised.
+fn bring_to_front(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+/// macOS hands over files and folders (double-click, Open With, a drop on the Dock icon) in an open-documents event, not on the
+/// command line. On a cold start it comes before the page is ready: the events wait in the queue, and the page takes
+/// them after the last session is restored, so the opened file ends up as the active tab
+/// and an opened folder replaces the remembered one.
+#[cfg(target_os = "macos")]
+fn on_opened(app: &AppHandle, urls: &[tauri::Url]) {
+    for path in files::paths_from_urls(urls) {
+        logging::info(&format!("open event: {path}"));
+        emit_host_event(app, json!({ "type": folders::event_type(&path, "open"), "path": path }));
+    }
+    // A window that is still loading stays hidden until its first frame.
+    if app.state::<AppState>().shown.load(Ordering::SeqCst) {
+        bring_to_front(app);
+    }
+}
+
 /// The front end calls this once the first frame is painted: logs the timings
 /// and shows the window (it is created hidden to avoid a white flash).
 #[tauri::command]
@@ -240,10 +264,7 @@ fn main() {
                 logging::info(&format!("open event: {path}"));
                 emit_host_event(app, json!({ "type": folders::event_type(&path, "open"), "path": path }));
             }
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
+            bring_to_front(app);
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -392,9 +413,15 @@ fn main() {
         ])
     };
 
-    builder
-        .run(tauri::generate_context!())
-        .unwrap_or_else(|e| logging::error(&format!("tauri run failed: {e}")));
+    match builder.build(tauri::generate_context!()) {
+        Ok(app) => app.run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &_event {
+                on_opened(_app, urls);
+            }
+        }),
+        Err(e) => logging::error(&format!("tauri run failed: {e}")),
+    }
 }
 
 #[cfg(test)]
@@ -453,6 +480,19 @@ mod capability_tests {
         assert_eq!(exts, ["md", "markdown"]);
         let hooks = include_str!("../installer-hooks.nsh");
         assert!(hooks.contains(&format!("\"{}\"", crate::system::PROG_ID)), "the installer hooks use the same ProgId");
+    }
+
+    /// tauri.macos.conf.json replaces the whole association list, so it repeats the Markdown entry. It adds folders, for
+    /// Open With and drops on the Dock icon; as an alternate handler, so that Finder stays the app that opens folders.
+    #[test]
+    fn macos_adds_folders_as_an_alternate_handler() {
+        let base: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).expect("valid JSON");
+        let mac: serde_json::Value = serde_json::from_str(include_str!("../tauri.macos.conf.json")).expect("valid JSON");
+        let assoc = mac["bundle"]["fileAssociations"].as_array().expect("association list");
+        assert_eq!(assoc.len(), 2);
+        assert_eq!(assoc[0], base["bundle"]["fileAssociations"][0], "the Markdown entry is the same in both files");
+        assert_eq!(assoc[1]["contentTypes"], serde_json::json!(["public.folder"]));
+        assert_eq!(assoc[1]["rank"], "Alternate");
     }
 
     /// The test-mode and the normal handler lists must hold the same commands (the test one only adds `test_*`): a command

@@ -30,6 +30,7 @@ unit test) fails if they differ. The About box, the exe's file properties and th
 | File | What |
 |---|---|
 | `src-tauri/tauri.conf.json` | bundle section: NSIS, per-user, file associations (ProgId `MdTiger.md`, the same constant as `system::PROG_ID`, checked by a cargo test), WebView2 `downloadBootstrapper`, exe metadata |
+| `src-tauri/tauri.macos.conf.json` | macOS only: replaces the file association list, repeating the Markdown entry and adding folders as an alternate handler (Finder stays the default) |
 | `src-tauri/installer.nsi` | Tauri's NSIS template with two marked changes: default folder `%LOCALAPPDATA%\Programs\MdTiger`, no desktop shortcut in silent installs unless `/DESKTOP` |
 | `src-tauri/installer-hooks.nsh` | document icon, "Open with" and registered-application entries, clean removal, `/DELETEAPPDATA` |
 | `src-tauri/installer-lang-en.nsh` | Tauri's English installer strings, with the uninstaller checkbox renamed to "Also remove settings, styles and logs" |
