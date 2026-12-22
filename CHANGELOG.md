@@ -19,6 +19,10 @@
 - The outline shows headings as plain text, without Markdown markup.
 - "Show in folder" selects the file.
 
+### Fixed
+
+- macOS: Print… (Cmd+P) opens the print dialog; before, nothing happened. It uses the margins set for PDF export.
+
 ## [1.0.0] - 2026-12-18
 
 First release.

@@ -41,6 +41,9 @@ export function createBrowserHost(): Host {
     async exportPdf() {
       throw new Error("PDF export needs the desktop app");
     },
+    async print() {
+      window.print();
+    },
     async pickExportPath() {
       return null;
     },

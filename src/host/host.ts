@@ -52,6 +52,8 @@ export interface Host {
   pickPdfPath(defaultName: string, dir: string | null): Promise<string | null>;
   /** Writes the shown page as a PDF with WebView2's PrintToPdf, using the print stylesheet (S11, FR-EXPORT-04). Rejects with a message. */
   exportPdf(path: string, options: PdfOptions): Promise<void>;
+  /** Opens the print dialog for the shown page. The margins count on macOS only; elsewhere the dialog has its own. Rejects with a message. */
+  print(marginsMm: number): Promise<void>;
   /** Native Save dialog for an exported diagram (S14) or HTML file (S16): a filter for `ext`; `dir` as for `pickPdfPath`. Null if cancelled. */
   pickExportPath(defaultName: string, ext: "svg" | "png" | "html", dir: string | null): Promise<string | null>;
   /** Writes bytes to a file (atomic, like `writeFile`). Rejects with a message. */
