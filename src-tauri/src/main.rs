@@ -7,6 +7,7 @@ mod clipboard;
 mod drafts;
 mod export;
 mod files;
+mod folders;
 mod logging;
 mod pdf;
 mod profile;
@@ -205,7 +206,7 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
             for p in paths {
                 let path = p.to_string_lossy().into_owned();
                 logging::info(&format!("drop event: {path}"));
-                emit_host_event(window.app_handle(), json!({ "type": "drop", "path": path }));
+                emit_host_event(window.app_handle(), json!({ "type": folders::event_type(&path, "drop"), "path": path }));
             }
         }
         _ => {}
@@ -237,7 +238,7 @@ fn main() {
             logging::info(&format!("second instance forwarded {} path(s)", paths.len()));
             for path in paths {
                 logging::info(&format!("open event: {path}"));
-                emit_host_event(app, json!({ "type": "open", "path": path }));
+                emit_host_event(app, json!({ "type": folders::event_type(&path, "open"), "path": path }));
             }
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
@@ -298,6 +299,9 @@ fn main() {
             drafts::draft_clear,
             files::pick_files,
             files::pick_save_path,
+            folders::list_dir,
+            folders::initial_folder,
+            folders::pick_folder,
             pdf::pick_pdf_path,
             pdf::export_pdf,
             pdf::print_page,
@@ -330,6 +334,7 @@ fn main() {
             styles::style_read,
             watcher::watch_file,
             watcher::unwatch_file,
+            watcher::watch_dirs,
             watcher::watch_rearm,
             window::test_set_window,
             window::test_get_window,
@@ -347,6 +352,9 @@ fn main() {
             drafts::draft_clear,
             files::pick_files,
             files::pick_save_path,
+            folders::list_dir,
+            folders::initial_folder,
+            folders::pick_folder,
             pdf::pick_pdf_path,
             pdf::export_pdf,
             pdf::print_page,
@@ -379,6 +387,7 @@ fn main() {
             styles::style_read,
             watcher::watch_file,
             watcher::unwatch_file,
+            watcher::watch_dirs,
             watcher::watch_rearm
         ])
     };

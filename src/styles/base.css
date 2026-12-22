@@ -93,22 +93,52 @@ body {
   opacity: 0.5;
 }
 
-.outline-head {
+.panel-tabs {
   flex: none;
   display: flex;
-  align-items: center;
   gap: 2px;
-  padding: 4px 6px 2px 12px;
+  padding: 4px 6px 0;
 }
-.outline-title {
-  flex: 1;
+.panel-tab {
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
   color: var(--fg-muted);
+  font: inherit;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  cursor: pointer;
+}
+.panel-tab:hover {
+  color: var(--fg);
+}
+.panel-tab[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--fg);
+}
+.panel-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.panel-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.outline-head,
+.files-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 6px 6px 8px;
 }
 .outline-button {
+  flex: none;
   width: 24px;
   height: 24px;
 }
@@ -122,12 +152,9 @@ body {
   font: inherit;
   font-size: 12px;
 }
-.outline-filter-row {
-  flex: none;
-  padding: 2px 8px 6px;
-}
 #outline-filter {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: 24px;
   padding: 0 6px;
   border: 1px solid var(--border);
@@ -140,7 +167,8 @@ body {
   outline: 1px solid var(--accent);
   border-color: var(--accent);
 }
-#outline-tree {
+#outline-tree,
+#files-tree {
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -172,7 +200,8 @@ body {
   background: var(--bg-find-match);
   font-weight: 600;
 }
-#outline-tree:focus-visible .ol-row.focused {
+#outline-tree:focus-visible .ol-row.focused,
+#files-tree:focus-visible .ol-row.focused {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -201,6 +230,27 @@ body {
 #outline-empty {
   padding: 8px 12px;
   color: var(--fg-muted);
+}
+#files-root {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.files-icon {
+  flex: none;
+  display: inline-flex;
+  margin-right: 5px;
+  color: var(--fg-muted);
+}
+#files-empty {
+  padding: 8px 12px;
+  color: var(--fg-muted);
+}
+#files-empty p {
+  margin: 0 0 8px;
 }
 #outline-toggle[aria-pressed="true"] {
   background: var(--bg-hover);

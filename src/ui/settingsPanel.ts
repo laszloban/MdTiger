@@ -362,7 +362,7 @@ export function mountSettingsPanel(deps: SettingsPanelDeps): SettingsPanel {
   }
 
   function buildFiles(sec: HTMLElement): void {
-    sec.append(row("Reopen the last session", checkbox("set-session-reopen", "session.reopen"), "When MdTiger starts without a file, its tabs come back."));
+    sec.append(row("Reopen the last session", checkbox("set-session-reopen", "session.reopen"), "When MdTiger starts without a file, its tabs and its folder come back."));
     sec.append(
       row(
         "Autosave",

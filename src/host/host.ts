@@ -20,7 +20,15 @@ export type HostEvent =
   /** Another launch (single instance) asked to open a file. */
   | { type: "open"; path: string }
   /** A file was dropped on the window (one event per file). */
-  | { type: "drop"; path: string };
+  | { type: "drop"; path: string }
+  /** Another launch named a folder, or one was dropped on the window (S20). */
+  | { type: "folder"; path: string };
+
+/** An entry of a folder in the Files tree (S20): a folder or a Markdown file. */
+export interface DirEntry {
+  name: string;
+  dir: boolean;
+}
 
 /** A watched file changed or went away (S10). `mtime` is the file's modification time now (`changed` only). */
 export type FileEvent = { type: "changed"; path: string; mtime: number } | { type: "removed"; path: string };
@@ -38,6 +46,17 @@ export interface Host {
   readonly name: "tauri" | "browser";
   /** Files passed on the command line at startup. Same list on every call. */
   initialFiles(): Promise<string[]>;
+  /** The folder passed on the command line at startup, or null (S20). */
+  initialFolder(): Promise<string | null>;
+  /** The folders and Markdown files directly in a folder, without hidden ones, in no particular order (S20). Rejects with a
+   *  message string if the folder can't be read. */
+  listDir(path: string): Promise<DirEntry[]>;
+  /** Native Open folder dialog. Null if cancelled. */
+  pickFolder(): Promise<string | null>;
+  /** Watches exactly these folders for entries that appear, go away or are renamed (S20); an empty list stops it. */
+  watchDirs(paths: string[]): Promise<void>;
+  /** Registers a handler for changes in the watched folders; it gets the path of the folder as it was named. */
+  onDirEvent(handler: (path: string) => void): void;
   /** Rejects with a message string if the file can't be read. */
   readFile(path: string): Promise<FileData>;
   /** Atomic write; returns the new modification time. */

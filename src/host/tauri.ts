@@ -1,7 +1,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { listen } from "@tauri-apps/api/event";
-import type { FileData, FileEvent, Host, HostEvent } from "./host";
+import type { DirEntry, FileData, FileEvent, Host, HostEvent } from "./host";
 
 export function createTauriHost(): Host {
   const fileHandlers = new Set<(e: FileEvent) => void>();
@@ -9,6 +9,13 @@ export function createTauriHost(): Host {
   return {
     name: "tauri",
     initialFiles: () => invoke<string[]>("initial_files"),
+    initialFolder: () => invoke<string | null>("initial_folder"),
+    listDir: (path) => invoke<DirEntry[]>("list_dir", { path }),
+    pickFolder: () => invoke<string | null>("pick_folder"),
+    watchDirs: (paths) => invoke<void>("watch_dirs", { paths }),
+    onDirEvent(handler) {
+      void listen<{ path: string }>("dir-event", (e) => handler(e.payload.path));
+    },
     readFile: (path) => invoke<FileData>("read_file", { path }),
     writeFile: (path, text, bom) => invoke<{ mtime: number }>("write_file", { path, text, bom }),
     stat: (path) => invoke<{ mtime: number } | null>("stat_file", { path }),

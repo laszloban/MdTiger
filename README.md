@@ -15,6 +15,7 @@ with their original whitespace. It works fully offline and never phones home.
   Word, Outlook and Teams.
 - **Mermaid diagrams**, GFM tables, task lists (click a checkbox to toggle it), images, front matter.
 - **Outline sidebar** with heading folding; **find and replace** in Source, **find** in the Rendered view.
+- **Folder browser** next to the outline: the folder of the file you are reading, or one you open.
 - **Formatting toolbar** and table tools for lightly editing the source.
 - **Clipboard:** HTML from Word or a web page pastes as Markdown, a pasted screenshot is saved to `images/` next
   to the document and linked, and copies from the Rendered view paste formatted into Word, Outlook and Teams.
@@ -148,11 +149,12 @@ defaults. There are no Ctrl+Alt shortcuts (that is AltGr on many layouts).
 | `Alt+Left` | Back |
 | `Alt+Right` | Forward |
 
-**Outline**
+**Side panel**
 
 | Shortcut | Action |
 |---|---|
 | `Ctrl+Shift+O` | Show or hide the outline |
+| `Ctrl+Shift+E` | Show or hide the files |
 
 **Other**
 

@@ -113,9 +113,10 @@ pub async fn pick_save_path(app: tauri::AppHandle, window: tauri::WebviewWindow,
         .map(|p| p.to_string_lossy().into_owned())
 }
 
+/// The files named on the command line (a folder goes to `folders::initial_folder`).
 #[tauri::command]
 pub fn initial_files(state: State<AppState>) -> Vec<String> {
-    state.initial.clone()
+    state.initial.iter().filter(|p| !Path::new(p).is_dir()).cloned().collect()
 }
 
 #[tauri::command]

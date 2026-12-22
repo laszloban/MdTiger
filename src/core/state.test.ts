@@ -7,6 +7,7 @@ describe("app state", () => {
       stateRead: async () => ({
         recent: ["C:\\a.md", 3, "c:\\A.md", "C:\\b.md"],
         lastMode: "split",
+        folder: "C:\\docs",
         recentCommands: ["format.bold", 7],
         session: { tabs: [{ path: "C:\\a.md", id: "t1", mode: "source" }, { path: null, id: "t2" }, { path: "C:\\b.md", id: "t3", mode: "weird" }, { path: "C:\\c.md", id: "t4", mode: "live" }], active: "t3" },
       }),
@@ -18,6 +19,7 @@ describe("app state", () => {
     expect(s.lastMode).toBe("split");
     expect(s.recentCommands).toEqual(["format.bold"]);
     expect(s.pdfDir).toBeNull();
+    expect(s.folder).toBe("C:\\docs");
     expect(s.session).toEqual({
       tabs: [
         { path: "C:\\a.md", id: "t1", mode: "source", fold: undefined },
@@ -48,7 +50,7 @@ describe("app state", () => {
     expect(write).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(60);
     expect(write).toHaveBeenCalledTimes(1);
-    expect(write).toHaveBeenCalledWith({ recent: ["b", "a"], session: null, lastMode: "source", recentCommands: [], pdfDir: null });
+    expect(write).toHaveBeenCalledWith({ recent: ["b", "a"], session: null, lastMode: "source", recentCommands: [], pdfDir: null, folder: null });
     vi.useRealTimers();
   });
 
