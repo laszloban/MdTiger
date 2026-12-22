@@ -43,11 +43,26 @@ pub fn files_from_args(args: &[String], cwd: &Path) -> Vec<String> {
         .filter(|a| !a.starts_with('-'))
         .map(|a| {
             let p = PathBuf::from(a);
-            let abs = if p.is_absolute() { p } else { cwd.join(p) };
-            fs::canonicalize(&abs)
-                .map(|c| c.to_string_lossy().trim_start_matches(r"\\?\").to_string())
-                .unwrap_or_else(|_| abs.to_string_lossy().to_string())
+            resolved(&if p.is_absolute() { p } else { cwd.join(p) })
         })
+        .collect()
+}
+
+/// The canonical form of an absolute path, or the path itself if the file does not exist.
+fn resolved(abs: &Path) -> String {
+    fs::canonicalize(abs)
+        .map(|c| c.to_string_lossy().trim_start_matches(r"\\?\").to_string())
+        .unwrap_or_else(|_| abs.to_string_lossy().to_string())
+}
+
+/// The paths of the `file://` URLs in a macOS open-documents event, resolved like the command-line ones.
+/// Other URLs are skipped.
+#[cfg(target_os = "macos")]
+pub fn paths_from_urls(urls: &[tauri::Url]) -> Vec<String> {
+    urls.iter()
+        .filter(|u| u.scheme() == "file")
+        .filter_map(|u| u.to_file_path().ok())
+        .map(|p| resolved(&p))
         .collect()
 }
 
@@ -113,9 +128,10 @@ pub async fn pick_save_path(app: tauri::AppHandle, window: tauri::WebviewWindow,
         .map(|p| p.to_string_lossy().into_owned())
 }
 
+/// The files named on the command line (a folder goes to `folders::initial_folder`).
 #[tauri::command]
 pub fn initial_files(state: State<AppState>) -> Vec<String> {
-    state.initial.clone()
+    state.initial.iter().filter(|p| !Path::new(p).is_dir()).cloned().collect()
 }
 
 #[tauri::command]
@@ -136,6 +152,28 @@ pub fn stat_file(path: String) -> Option<Mtime> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn open_document_urls_become_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = fs::canonicalize(dir.path()).unwrap();
+        let file = root.join("árvíztűrő mappa").join("első fájl 100% #1?.md");
+        fs::create_dir(file.parent().unwrap()).unwrap();
+        fs::write(&file, "").unwrap();
+        let url = tauri::Url::from_file_path(&file).unwrap();
+        assert!(url.as_str().contains("%20") && url.as_str().contains("%C5%B1"), "the URL is percent-encoded: {url}");
+        let urls = [
+            url,
+            tauri::Url::parse("https://example.com/a.md").unwrap(),
+            tauri::Url::parse("file:///no/such/k%C3%A9t%20sz%C3%B3.md").unwrap(),
+        ];
+        assert_eq!(
+            paths_from_urls(&urls),
+            [file.to_string_lossy().into_owned(), "/no/such/két szó.md".to_string()],
+            "in order, decoded, without the web address; a missing file keeps its path"
+        );
+    }
 
     #[test]
     fn write_is_atomic_and_leaves_no_temp_file() {

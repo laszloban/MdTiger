@@ -141,7 +141,7 @@ describe("S07 formatting toolbar and table tools", () => {
     await mode(app, "Ctrl+1", "rendered");
     for (const id of ["fmt-bold", "fmt-heading", "fmt-table", "fmt-bullet", "fmt-rule"]) {
       assert.equal(await disabled(app, id), true, id);
-      assert.equal(await app.eval(`document.getElementById(${JSON.stringify(id)}).title`), "Switch to Source or Split to edit");
+      assert.equal(await app.eval(`document.getElementById(${JSON.stringify(id)}).title`), "Switch to Source, Split or Live to edit");
     }
     // The mode switch stays at the left, ahead of the formatting group, and the active mode is highlighted.
     assert.equal(await app.eval(`document.getElementById('mode-rendered').getAttribute('aria-pressed')`), "true");

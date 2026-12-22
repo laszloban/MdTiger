@@ -3,7 +3,7 @@
 // position keeping, the Split divider and the scroll sync between the panes.
 
 import { EditorView } from "@codemirror/view";
-import type { Doc, Mode } from "../core/doc";
+import { showsRendered, type Doc, type Mode } from "../core/doc";
 import { flashPosition, revealPosition } from "../editor/folding";
 import type { SettingsStore } from "../core/settings";
 import type { Workspace } from "../core/workspace";
@@ -36,7 +36,8 @@ function scrollEditorTo(v: EditorView, pos: number, exact = false): void {
   }
 }
 
-export function mountPanes(layout: Layout, ws: Workspace, settings: SettingsStore, modeSwitch: ModeSwitch): Panes {
+/** `live(doc, on)` switches the live-preview decorations of a document's editor (S18); it must be idempotent. */
+export function mountPanes(layout: Layout, ws: Workspace, settings: SettingsStore, modeSwitch: ModeSwitch, live: (doc: Doc, on: boolean) => void = () => undefined): Panes {
   const workarea = document.createElement("div");
   workarea.id = "workarea";
   const sourcePane = document.createElement("div");
@@ -68,7 +69,7 @@ export function mountPanes(layout: Layout, ws: Workspace, settings: SettingsStor
 
   const scrollVisibleTo = (doc: Doc, mode: Mode, pos: number) => {
     if (mode !== "rendered") scrollEditorTo(doc.view, pos, true);
-    if (mode !== "source") doc.rendered.scrollToPos(pos);
+    if (showsRendered(mode)) doc.rendered.scrollToPos(pos);
   };
 
   // ---- scroll sync (Split): one update per frame, no feedback loops
@@ -213,6 +214,8 @@ export function mountPanes(layout: Layout, ws: Workspace, settings: SettingsStor
   // ---- following the workspace
   const sync = () => {
     const active = ws.active ?? null;
+    // Live preview follows the tab's mode; re-applied on every change, because a reload replaces the editor state.
+    if (active) live(active, active.mode === "live");
     const activeChanged = active !== shown;
     const modeChanged = !!active && !activeChanged && active.mode !== shownMode;
     if (!activeChanged && !modeChanged) {
@@ -257,7 +260,7 @@ export function mountPanes(layout: Layout, ws: Workspace, settings: SettingsStor
     shownMode = mode;
     workarea.dataset.mode = mode;
     modeSwitch.sync(mode, true);
-    active.rendered.setActive(mode !== "source");
+    active.rendered.setActive(showsRendered(mode));
     if (mode !== "rendered") active.view.requestMeasure();
 
     if (activeChanged && mode !== "rendered") active.view.scrollDOM.scrollTop = active.scrollTop;
@@ -299,11 +302,11 @@ export function mountPanes(layout: Layout, ws: Workspace, settings: SettingsStor
     jumpTo(doc, pos, opts) {
       if (doc !== shown || !shownMode) return;
       revealPosition(doc.view, pos);
-      if (shownMode !== "source") doc.rendered.renderNow();
+      if (showsRendered(shownMode)) doc.rendered.renderNow();
       scrollVisibleTo(doc, shownMode, pos);
       if (opts?.flash) {
         if (shownMode !== "rendered") flashPosition(doc.view, pos);
-        if (shownMode !== "source") doc.rendered.flashAt(pos);
+        if (showsRendered(shownMode)) doc.rendered.flashAt(pos);
       }
       // Both views follow the same position without echoing (as after a mode change).
       if (shownMode === "split") {

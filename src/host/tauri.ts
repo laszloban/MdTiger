@@ -1,7 +1,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { openPath, openUrl } from "@tauri-apps/plugin-opener";
+import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { listen } from "@tauri-apps/api/event";
-import type { FileData, FileEvent, Host, HostEvent } from "./host";
+import type { DirEntry, FileData, FileEvent, Host, HostEvent } from "./host";
 
 export function createTauriHost(): Host {
   const fileHandlers = new Set<(e: FileEvent) => void>();
@@ -9,6 +9,13 @@ export function createTauriHost(): Host {
   return {
     name: "tauri",
     initialFiles: () => invoke<string[]>("initial_files"),
+    initialFolder: () => invoke<string | null>("initial_folder"),
+    listDir: (path) => invoke<DirEntry[]>("list_dir", { path }),
+    pickFolder: () => invoke<string | null>("pick_folder"),
+    watchDirs: (paths) => invoke<void>("watch_dirs", { paths }),
+    onDirEvent(handler) {
+      void listen<{ path: string }>("dir-event", (e) => handler(e.payload.path));
+    },
     readFile: (path) => invoke<FileData>("read_file", { path }),
     writeFile: (path, text, bom) => invoke<{ mtime: number }>("write_file", { path, text, bom }),
     stat: (path) => invoke<{ mtime: number } | null>("stat_file", { path }),
@@ -16,6 +23,11 @@ export function createTauriHost(): Host {
     pickSavePath: (defaultName) => invoke<string | null>("pick_save_path", { defaultName }),
     pickPdfPath: (defaultName, dir) => invoke<string | null>("pick_pdf_path", { defaultName, dir }),
     exportPdf: (path, options) => invoke<void>("export_pdf", { path, options }),
+    // A WKWebView has no `window.print` of its own (src-tauri/src/pdf.rs).
+    print: async (marginsMm) => (/Mac/i.test(navigator.platform) ? invoke<void>("print_page", { marginsMm }) : window.print()),
+    pickExportPath: (defaultName, ext, dir) => invoke<string | null>("pick_export_path", { defaultName, ext, dir }),
+    // Raw body: the bytes travel as they are, not as a JSON array of numbers. Header values are ASCII: the path is encoded.
+    writeBytes: (path, bytes) => invoke<void>("write_bytes", bytes, { headers: { "x-path": encodeURIComponent(path) } }),
     setTitle(title) {
       void invoke("set_title", { title }).catch(() => {});
     },
@@ -60,6 +72,11 @@ export function createTauriHost(): Host {
     stateRead: () => invoke<Record<string, unknown> | null>("state_read"),
     stateWrite: (state) => invoke<void>("state_write", { json: state }),
     clipboardText: () => invoke<string>("clipboard_text"),
+    clipboardHtml: () => invoke<string>("clipboard_html"),
+    clipboardSaveImage: (docPath, stem) => invoke<string | null>("clipboard_save_image", { docPath, stem }),
+    // The bytes go as the raw request body (no JSON array of numbers); the names as percent-encoded headers.
+    saveImage: (docPath, bytes, stem) =>
+      invoke<string>("save_pasted_image", bytes, { headers: { "x-doc-path": encodeURIComponent(docPath), "x-stem": encodeURIComponent(stem) } }),
     isDebugBuild: () => invoke<boolean>("is_debug_build"),
     logDir: () => invoke<string>("log_dir"),
     defaultAppStatus: () => invoke<{ isDefault: boolean; currentProgId: string | null }>("default_app_status"),
@@ -68,6 +85,7 @@ export function createTauriHost(): Host {
     fileUrl: (path) => convertFileSrc(path),
     openUrl: (url) => openUrl(url),
     openPath: (path) => openPath(path),
+    revealPath: (path) => revealItemInDir(path),
     setWindowTheme(theme) {
       void invoke("set_window_theme", { theme }).catch(() => {});
     },

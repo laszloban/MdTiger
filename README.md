@@ -10,12 +10,15 @@ with their original whitespace. It works fully offline and never phones home.
 
 ## Features
 
-- **Three modes per tab:** Rendered, Source and Split (with synchronised scrolling).
+- **Four modes per tab:** Rendered, Source, Split (with synchronised scrolling) and Live, which edits the Markdown drawn rendered in place: the line or block under the cursor shows its Markdown.
 - **Code blocks** with syntax highlighting, a language label, and selection and copy that paste cleanly into
   Word, Outlook and Teams.
 - **Mermaid diagrams**, GFM tables, task lists (click a checkbox to toggle it), images, front matter.
 - **Outline sidebar** with heading folding; **find and replace** in Source, **find** in the Rendered view.
+- **Folder browser** next to the outline: the folder of the file you are reading, or one you open.
 - **Formatting toolbar** and table tools for lightly editing the source.
+- **Clipboard:** HTML from Word or a web page pastes as Markdown, a pasted screenshot is saved to `images/` next
+  to the document and linked, and copies from the Rendered view paste formatted into Word, Outlook and Teams.
 - **Light, dark or follow Windows**, a width switch (fixed, wide tables, full) and your own CSS styles
   ([custom styles](docs/custom-styles.md)).
 - **Tabs, drafts and session restore**; files changed outside MdTiger are noticed; it survives sleep,
@@ -94,6 +97,7 @@ defaults. There are no Ctrl+Alt shortcuts (that is AltGr on many layouts).
 | Shortcut | Action |
 |---|---|
 | `Ctrl+G` | Go to line |
+| `Ctrl+Shift+V` | Paste as plain text |
 
 **Formatting**
 
@@ -123,6 +127,7 @@ defaults. There are no Ctrl+Alt shortcuts (that is AltGr on many layouts).
 | Shortcut | Action |
 |---|---|
 | `Ctrl+F` | Find |
+| `Ctrl+Shift+F` | Find in all tabs |
 | `Ctrl+H` | Replace |
 | `F3` | Find next |
 | `Shift+F3` | Find previous |
@@ -134,6 +139,7 @@ defaults. There are no Ctrl+Alt shortcuts (that is AltGr on many layouts).
 | `Ctrl+1` | Rendered view |
 | `Ctrl+2` | Source view |
 | `Ctrl+3` | Split view |
+| `Ctrl+4` | Live view |
 | `Ctrl+E` | Toggle Rendered / Source |
 
 **Navigation**
@@ -143,11 +149,12 @@ defaults. There are no Ctrl+Alt shortcuts (that is AltGr on many layouts).
 | `Alt+Left` | Back |
 | `Alt+Right` | Forward |
 
-**Outline**
+**Side panel**
 
 | Shortcut | Action |
 |---|---|
 | `Ctrl+Shift+O` | Show or hide the outline |
+| `Ctrl+Shift+E` | Show or hide the files |
 
 **Other**
 

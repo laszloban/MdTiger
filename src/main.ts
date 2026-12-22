@@ -3,6 +3,8 @@
 
 import "./styles/tokens.css";
 import "./styles/base.css";
+import "./styles/alerts.css";
+import "./styles/diagrams.css";
 import "./styles/render/github.css";
 import "./styles/render/document.css";
 import "./styles/render/compact.css";
@@ -19,7 +21,7 @@ import { RenderedFindBackend } from "./render/findRendered";
 import { FindRouter, type FindSide } from "./ui/findRouter";
 import { NavHistory, type NavEntry } from "./core/history";
 import { mountPrinting } from "./ui/printing";
-import { setLineNumbers } from "./editor/createEditor";
+import { loadedLiveModule, setLineNumbers, setLivePreview, spellSlot } from "./editor/createEditor";
 import { applyFormat, FORMAT_COMMANDS, type FormatHost, registerFormatCommands } from "./editor/formatCommands";
 import { codeBlocker } from "./editor/formatting";
 import { insertTable } from "./editor/tables";
@@ -34,16 +36,22 @@ import { bindShortcutTitles, refreshShortcutTitles, shortcutTitle } from "./ui/s
 import { mountModeSwitch } from "./ui/modeSwitch";
 import { mountPanes, type Panes } from "./ui/panes";
 import { mountOutline } from "./outline/outline";
+import { mountSidePanel } from "./ui/sidePanel";
+import type { FilesHandle } from "./files/files";
 import { foldAllSections, foldSectionAt, revealPosition, toggleSectionOfHeading, unfoldAllSections, unfoldSectionAt } from "./editor/folding";
 import { followLink } from "./render/links";
 import { ExternalChanges } from "./core/external";
 import { ResumeDetector } from "./core/resume";
 import { RichContent } from "./render/rich";
-import { mermaidLoaded, setMermaidThemeSource } from "./render/mermaid";
+import { mermaidLoaded, setDiagramDeps, setMermaidThemeSource } from "./render/mermaid";
 import { ArrowLeft, ArrowRight, createElement as lucideElement, Monitor, Moon, SlidersHorizontal, Sun, type IconNode } from "lucide";
 import { mountAbout } from "./ui/about";
+import type { MathHelp } from "./ui/mathHelp";
+import { setMathCompletionHooks } from "./editor/mathCompletion";
+import { copyPlain } from "./render/code";
 import { mountAppearance } from "./ui/appearance";
 import { editActions, mountContextMenu } from "./ui/contextMenu";
+import { mountClipboard } from "./clipboard/clipboard";
 import { mountDefaultAppPrompt, DEFAULT_APP_DELAY_MS } from "./ui/defaultAppBanner";
 import { mountPalette } from "./ui/palette";
 import { mountSettingsPanel } from "./ui/settingsPanel";
@@ -52,7 +60,7 @@ import { mountWidthSwitch, WIDTH_INFO } from "./ui/widthSwitch";
 import { stepZoom, zoomKeyAction } from "./ui/zoom";
 import { taskToggleChange } from "./render/tasks";
 import type { Doc } from "./core/doc";
-import type { Mode } from "./core/doc";
+import { showsRendered, type Mode } from "./core/doc";
 import { buildLayout } from "./ui/layout";
 import { createMenu, type MenuItem } from "./ui/menu";
 import { mountTabs } from "./ui/tabs";
@@ -74,24 +82,27 @@ async function main(): Promise<void> {
 
   // The theme and the look of the content come first, before anything is built or painted (FR-STYLE-01).
   const theme = mountTheme(settings, host);
-  setMermaidThemeSource(() => (theme.effective() === "dark" ? "dark" : "default"));
+  setMermaidThemeSource(() => theme.effective());
   const appearance = mountAppearance(settings, host);
   await appearance.apply();
 
   const layout = buildLayout(document.getElementById("app")!, settings);
   const testMode = await host.testMode();
-  const overrides = testMode ? { nextPickPath: null as string[] | null, nextSavePath: null as string | null, nextPdfPath: null as string | null } : undefined;
+  const overrides = testMode ? { nextPickPath: null as string[] | null, nextSavePath: null as string | null, nextFolderPath: null as string | null, nextPdfPath: null as string | null } : undefined;
 
   // Opening links (S05). In test mode the opener is replaced by a recorder, so no browser or app starts.
-  const opened: { kind: "url" | "path"; target: string }[] = [];
+  const opened: { kind: "url" | "path" | "reveal"; target: string }[] = [];
   const opener = testMode
     ? {
         openUrl: async (target: string) => void opened.push({ kind: "url", target }),
         openPath: async (target: string) => void opened.push({ kind: "path", target }),
+        revealPath: async (target: string) => void opened.push({ kind: "reveal", target }),
       }
     : host;
   let panes: Panes | null = null;
   let hoveredHref: string | null = null;
+  /** The Files tab, once it has been shown (S20). */
+  let files: Promise<FilesHandle> | null = null;
   // ---- navigation history (S11, FR-LINK-03)
   const nav = new NavHistory();
   let syncNavButtons = () => {};
@@ -107,7 +118,7 @@ async function main(): Promise<void> {
   };
   /** A jump that takes the reader more than one screen away from where the view is now. */
   const farJump = (doc: Doc, pos: number): boolean => {
-    if (doc.mode === "source") {
+    if (!showsRendered(doc.mode)) {
       const v = doc.view;
       return Math.abs(v.lineBlockAt(Math.min(pos, v.state.doc.length)).top - v.scrollDOM.scrollTop) > v.scrollDOM.clientHeight;
     }
@@ -198,8 +209,9 @@ async function main(): Promise<void> {
     },
     modeChosen: (m) => state.setLastMode(m),
     recentFile: (p) => state.setRecent(addRecent(state.recent, p, settings.get("recent.max"))),
+    fileOpened: (p) => void files?.then((f) => f.opened(p)),
     persistSession: (s) => state.setSession(persistableSession(s)),
-    editorOptions: () => ({ lineNumbers: settings.get("editor.lineNumbers"), livePreview: settings.get("experimental.livePreview") }),
+    editorOptions: () => ({ lineNumbers: settings.get("editor.lineNumbers") }),
     async confirmClose(doc, othersDirty): Promise<CloseChoice> {
       const buttons: { id: CloseChoice; label: string; primary?: boolean }[] = [{ id: "save", label: "Save", primary: true }];
       if (othersDirty > 0) buttons.push({ id: "saveAll", label: "Save all" });
@@ -215,12 +227,44 @@ async function main(): Promise<void> {
 
   mountTabs(layout.tabs, ws);
   mountViews(layout, ws, host);
+  // Autosave (S17, FR-FILE-09), off by default: its code loads when it is switched on.
+  let autosave: Promise<unknown> | null = null;
+  const startAutosave = () => {
+    if (autosave || settings.get("autosave") === "off") return;
+    autosave = import("./core/autosave").then(({ autosaveFor }) => autosaveFor(ws, settings));
+  };
+  startAutosave();
+  settings.onChange("autosave", startAutosave);
+  // Spell checking (S17, FR-EDIT-09), off by default: its code loads when it is switched on; new tabs get it as they open.
+  let spelling = false;
+  const applySpelling = () => {
+    const on = settings.get("editor.spellcheck");
+    if (!on && !spelling) return;
+    spelling = true;
+    void import("./editor/spelling").then(({ setSpellcheck }) => {
+      for (const d of ws.docs) setSpellcheck(d.view, settings.get("editor.spellcheck"), spellSlot);
+    });
+  };
+  applySpelling();
+  ws.onChange(applySpelling);
+  settings.onChange("editor.spellcheck", applySpelling);
 
   // ---- commands (a dialog freezes them all: they are disabled while it shows)
   const idle = () => !isDialogOpen();
   const hasDoc = () => idle() && !!ws.active;
   commands.register({ id: "file.new", label: "New", shortcut: "Mod-n", enabled: idle, run: () => void ws.newDoc() });
   commands.register({ id: "file.open", label: "Open…", shortcut: "Mod-o", enabled: idle, run: () => ws.openDialog() });
+  commands.register({
+    id: "file.openFolder",
+    label: "Open folder…",
+    enabled: idle,
+    async run() {
+      const picked = overrides?.nextFolderPath ?? (await host.pickFolder());
+      if (overrides) overrides.nextFolderPath = null;
+      if (picked !== null) await openFolder(picked);
+    },
+  });
+  commands.register({ id: "file.closeFolder", label: "Close folder", enabled: () => idle() && state.folder !== null, run: async () => (await loadFiles()).closeFolder() });
   commands.register({ id: "file.save", label: "Save", shortcut: "Mod-s", enabled: hasDoc, run: async () => void (await ws.save()) });
   commands.register({ id: "file.saveAs", label: "Save as…", shortcut: "Mod-Shift-s", enabled: hasDoc, run: async () => void (await ws.saveAs()) });
   // ---- print and PDF export (S11)
@@ -232,10 +276,24 @@ async function main(): Promise<void> {
     layout,
     isDark: () => theme.effective() === "dark",
     openPath: (p) => opener.openPath(p),
+    revealPath: (p) => opener.revealPath(p),
     overrides,
   });
   commands.register({ id: "file.print", label: "Print…", shortcut: "Mod-p", enabled: hasDoc, run: () => printing.print() });
+  // ---- one diagram: zoom view and SVG / PNG export (S14)
+  setDiagramDeps({ host, ws, layout, overrides });
   commands.register({ id: "file.exportPdf", label: "Export to PDF…", enabled: hasDoc, run: () => printing.exportPdf() });
+  commands.register({ id: "file.exportHtml", label: "Export to HTML…", enabled: hasDoc, run: () => printing.exportHtml() });
+  // Shows the saved file of the active tab in the file manager, selected (S17, S11-02).
+  commands.register({
+    id: "file.showInFolder",
+    label: "Show in folder",
+    enabled: () => hasDoc() && !!ws.active?.path,
+    run: () => {
+      const p = ws.active?.path;
+      if (p) void opener.revealPath(p).catch((e) => log.warn(`reveal ${p}: ${e}`));
+    },
+  });
   commands.register({ id: "tab.close", label: "Close tab", shortcut: "Mod-w", altShortcuts: ["Mod-F4"], enabled: hasDoc, run: () => void ws.closeActive() });
   commands.register({ id: "tab.closeAll", label: "Close all tabs", enabled: hasDoc, run: () => void ws.closeAll() });
   commands.register({ id: "tab.closeOthers", label: "Close other tabs", enabled: () => idle() && ws.docs.length > 1, run: () => void ws.closeOthers() });
@@ -253,7 +311,7 @@ async function main(): Promise<void> {
     return m === "rendered" ? "rendered" : m === "split" ? focusSide : "source";
   };
   const renderedFind = new RenderedFindBackend({
-    view: () => (ws.active && ws.active.mode !== "source" ? ws.active.rendered : null),
+    view: () => (ws.active && showsRendered(ws.active.mode) ? ws.active.rendered : null),
     reveal: (pos) => void (ws.active && revealPosition(ws.active.view, pos)),
     source: sourceFind,
     showInSplit(from) {
@@ -293,7 +351,26 @@ async function main(): Promise<void> {
     },
     setStatus: (t) => layout.setStatus(t),
     onOpen: () => goto.close(false),
+    // Search all open tabs (S17, FR-SEARCH-02): a picked match is selected in its tab and both views go there.
+    allTabs: {
+      docs: () => ws.docs.map((d) => ({ id: d.id, title: d.title, state: d.view.state })),
+      activeId: () => ws.activeId,
+      async pick({ docId, from, to }) {
+        const d = ws.docs.find((x) => x.id === docId);
+        if (!d) return;
+        const before = here();
+        const switching = d !== ws.active;
+        if (switching) {
+          ws.activate(d.id);
+          await frames(2); // the tab switch restores its own scroll position in the next frame: jump after it
+        }
+        if (switching || farJump(d, from)) pushNav(before);
+        if (to <= d.view.state.doc.length) d.view.dispatch({ selection: { anchor: from, head: to } }); // the text may have changed since the search
+        panes?.jumpTo(d, from, { flash: true });
+      },
+    },
   });
+  ws.onChange(() => find.refreshAll());
   let lastActive: string | null = null;
   let lastFindMode: Mode | null = null;
   ws.onChange(() => {
@@ -319,6 +396,7 @@ async function main(): Promise<void> {
     if (find.isOpen && ws.active?.mode === "split") find.retarget();
   });
   commands.register({ id: "find.open", label: "Find", shortcut: "Mod-f", enabled: hasDoc, run: () => find.open() });
+  commands.register({ id: "find.allTabs", label: "Find in all tabs", shortcut: "Mod-Shift-f", enabled: hasDoc, run: () => find.open({ allTabs: true }) });
   commands.register({ id: "find.replace", label: "Replace", shortcut: "Mod-h", enabled: hasDoc, run: () => find.open({ replace: true }) });
   commands.register({ id: "find.next", label: "Find next", shortcut: "F3", enabled: hasDoc, run: () => find.next() });
   commands.register({ id: "find.prev", label: "Find previous", shortcut: "Shift-F3", enabled: hasDoc, run: () => find.prev() });
@@ -347,10 +425,20 @@ async function main(): Promise<void> {
     run: () => state.setRecent([]),
   });
   // Cut, copy, paste and select all on what has the focus: the editor, the rendered view or a text field (context menu, palette).
-  const edit = editActions({ view: activeView, rendered: () => ws.active?.rendered.el ?? null, hint: (t) => layout.setStatus(t), clipboardText: () => host.clipboardText() });
+  // Rich paste, pasted images and Copy as rich text (S15).
+  const clip = mountClipboard({
+    host,
+    editor: () => (ws.active && ws.active.mode !== "rendered" ? ws.active.view : null),
+    rendered: () => (ws.active && showsRendered(ws.active.mode) ? ws.active.rendered.el : null),
+    docPath: () => ws.active?.path ?? null,
+    hint: (t) => layout.setStatus(t),
+  });
+  const edit = editActions({ view: activeView, rendered: () => ws.active?.rendered.el ?? null, hint: (t) => layout.setStatus(t), clipboardText: () => host.clipboardText(), pasteRich: (v) => clip.pasteRich(v) });
   commands.register({ id: "edit.cut", label: "Cut", run: () => edit.cut() });
   commands.register({ id: "edit.copy", label: "Copy", run: () => edit.copy() });
+  commands.register({ id: "edit.copyRich", label: "Copy as rich text", run: () => void clip.copyRich() });
   commands.register({ id: "edit.paste", label: "Paste", run: () => void edit.paste() });
+  commands.register({ id: "edit.pastePlain", label: "Paste as plain text", shortcut: "Mod-Shift-v", run: () => void edit.paste({ plain: true }) });
   commands.register({ id: "edit.selectAll", label: "Select all", run: () => edit.selectAll() });
   commands.attach(document);
 
@@ -358,7 +446,7 @@ async function main(): Promise<void> {
   /** Runs `change` and keeps the block at the top of the rendered view at the top (the text re-flows). */
   const keepReadingPosition = (change: () => void) => {
     const d = ws.active;
-    const view = d && d.mode !== "source" ? d.rendered : null;
+    const view = d && showsRendered(d.mode) ? d.rendered : null;
     const pos = view ? view.topSourcePos() : 0;
     const anchor = view?.elementAt(pos) ?? null;
     const paneTop = () => view!.el.getBoundingClientRect().top;
@@ -394,6 +482,7 @@ async function main(): Promise<void> {
   appearance.onMissing((name) => layout.setStatus(`Style ${name} not found, using GitHub`));
   theme.onApplied(() => {
     for (const d of ws.docs) d.rich?.rerenderDiagrams(); // FR-MERMAID-04
+    void loadedLiveModule()?.then((m) => m.rerenderLiveDiagrams()); // and in Live (S18)
   });
   // Zoom: Ctrl+Plus / Minus / 0 by typed character (Hungarian layout), numpad keys, Ctrl+wheel.
   const setZoom = (n: number) => {
@@ -427,6 +516,21 @@ async function main(): Promise<void> {
 
   // ---- palette, settings panel, About, default-app prompt (S09)
   const about = mountAbout({ host, openUrl: (u) => opener.openUrl(u), openPath: (p) => opener.openPath(p) });
+  // ---- TeX math help (S13, FR-MD-09); the math autocomplete opens it from its last row. Both, and MathJax, load lazily.
+  const typesetMath = (tex: string, display: boolean) => import("./render/math").then((m) => m.typeset(tex, display));
+  let mathHelp: Promise<MathHelp> | null = null;
+  const mathHelpPanel = () =>
+    (mathHelp ??= import("./ui/mathHelp").then((m) =>
+      m.mountMathHelp({
+        parent: layout.root.querySelector<HTMLElement>("#main")!,
+        insertTarget: () => (ws.active && ws.active.mode !== "rendered" ? ws.active.view : null),
+        typeset: typesetMath,
+        copy: copyPlain,
+        setStatus: (t) => layout.setStatus(t),
+      }),
+    ));
+  setMathCompletionHooks({ typeset: typesetMath, openHelp: (q) => void mathHelpPanel().then((h) => h.open(q)) });
+  commands.register({ id: "help.math", label: "TeX math help", run: async () => (await mathHelpPanel()).toggle() });
   const palette = mountPalette({ registry: commands, recent: () => state.recentCommands, remember: (ids) => state.setRecentCommands(ids) });
   const defaultApp = mountDefaultAppPrompt({ host, settings, layout });
   const settingsPanel = mountSettingsPanel({
@@ -504,10 +608,14 @@ async function main(): Promise<void> {
   createMenu(layout.toolbar, commands, () => [
     { command: "file.new" },
     { command: "file.open" },
+    { command: "file.openFolder" },
+    { command: "file.closeFolder" },
     { command: "file.save", separator: true },
     { command: "file.saveAs" },
     { command: "file.print", separator: true },
     { command: "file.exportPdf" },
+    { command: "file.exportHtml" },
+    { command: "file.showInFolder" },
     { command: "tab.close", separator: true },
     { command: "tab.closeOthers" },
     { command: "tab.closeAll" },
@@ -515,6 +623,7 @@ async function main(): Promise<void> {
     ...viewItems(),
     { command: "settings.open", separator: true },
     { command: "palette.open" },
+    { command: "help.math" },
     { command: "app.about" },
   ], { id: "app-menu", label: "Menu", beforeOpen: refreshStyles });
 
@@ -585,7 +694,20 @@ async function main(): Promise<void> {
   const modeSwitch = mountModeSwitch(layout.toolbar, (m) => {
     if (ws.active) ws.setMode(ws.active, m);
   });
-  panes = mountPanes(layout, ws, settings, modeSwitch);
+  // Live (S18): the source editor with the live-preview decorations; their module loads with the first tab in Live.
+  panes = mountPanes(layout, ws, settings, modeSwitch, (doc, on) =>
+    void setLivePreview(doc.view, on, () => ({
+      host,
+      docPath: () => doc.path,
+      toggleTask(from) {
+        const change = taskToggleChange(doc.view.state, from, doc.tasks);
+        if (!change) return false;
+        doc.view.dispatch({ changes: change, userEvent: "input.toggle-task" });
+        return true;
+      },
+      followLink: (href) => follow(doc, href),
+    })).catch((e) => log.warn(`live preview: ${e}`)),
+  );
   // Files changed outside MdTiger (FR-FILE-04): the shell's watcher reports them, the rules are in core/external.ts.
   const external = new ExternalChanges({
     host,
@@ -603,8 +725,42 @@ async function main(): Promise<void> {
       panes!.jumpTo(doc, pos, opts);
     },
   };
-  const outline = mountOutline(layout, ws, settings, outlinePanes);
-  commands.register({ id: "outline.toggle", label: "Show or hide the outline", shortcut: "Mod-Shift-o", run: () => outline.toggle() });
+  const side = mountSidePanel(layout, settings);
+  const outline = mountOutline(side.panes.outline, layout, ws, settings, outlinePanes);
+  commands.register({ id: "outline.toggle", label: "Show or hide the outline", shortcut: "Mod-Shift-o", run: () => side.toggleTab("outline") });
+  commands.register({ id: "files.toggle", label: "Show or hide the files", shortcut: "Mod-Shift-e", run: () => side.toggleTab("files") });
+  commands.register({ id: "panel.toggle", label: "Show or hide the side panel", run: () => side.toggle() });
+  // ---- the Files tab (S20, FR-FILE-08): its code loads when the tab is first shown
+  const loadFiles = (): Promise<FilesHandle> =>
+    (files ??= import("./files/files").then((m) =>
+      m.mountFiles({
+        pane: side.panes.files,
+        host,
+        ws,
+        settings,
+        state,
+        async open(path) {
+          const before = here();
+          const doc = await ws.open(path);
+          if (doc && doc.id !== before?.tabId) pushNav(before);
+        },
+        focusDoc() {
+          const d = ws.active;
+          if (d?.mode === "rendered") d.rendered.el.focus({ preventScroll: true });
+          else d?.view.focus();
+        },
+        pickFolder: () => void commands.run("file.openFolder"),
+      }),
+    ));
+  const showFiles = () => {
+    if (settings.get("outline.visible") && settings.get("panel.tab") === "files") void loadFiles();
+  };
+  settings.onChange("outline.visible", showFiles);
+  settings.onChange("panel.tab", showFiles);
+  const openFolder = async (path: string) => {
+    side.show("files");
+    (await loadFiles()).openFolder(path);
+  };
   // Section folding (FR-NAV-09). No default shortcuts: CodeMirror's fold keys need Ctrl+Alt on a Hungarian layout.
   /** Where the reader is: the heading at the top of the rendered view, else the caret. */
   const foldPos = (d: Doc) => (d.mode === "rendered" ? panes!.topPos() : d.view.state.selection.main.head);
@@ -612,15 +768,19 @@ async function main(): Promise<void> {
   commands.register({ id: "unfold.section", label: "Unfold section", enabled: hasDoc, run: () => void (ws.active && unfoldSectionAt(ws.active.view, foldPos(ws.active))) });
   commands.register({ id: "fold.all", label: "Fold all sections", enabled: hasDoc, run: () => void (ws.active && foldAllSections(ws.active.view)) });
   commands.register({ id: "unfold.all", label: "Unfold all sections", enabled: hasDoc, run: () => void (ws.active && unfoldAllSections(ws.active.view)) });
-  const applyWrap = () => document.documentElement.classList.toggle("code-wrap", settings.get("code.wrap"));
-  applyWrap();
-  settings.onChange("code.wrap", applyWrap);
+  // Code blocks: wrap (FR-CODE-05) and line numbers (FR-CODE-06, S16) are the classes code-wrap and code-lineNumbers on <html>.
+  for (const k of ["code.wrap", "code.lineNumbers"] as const) {
+    const apply = () => document.documentElement.classList.toggle(k.replace(".", "-"), settings.get(k));
+    apply();
+    settings.onChange(k, apply);
+  }
   const setMode = (m: Mode) => () => {
     if (ws.active) ws.setMode(ws.active, m);
   };
   commands.register({ id: "view.rendered", label: "Rendered view", shortcut: "Mod-1", enabled: hasDoc, run: setMode("rendered") });
   commands.register({ id: "view.source", label: "Source view", shortcut: "Mod-2", enabled: hasDoc, run: setMode("source") });
   commands.register({ id: "view.split", label: "Split view", shortcut: "Mod-3", enabled: hasDoc, run: setMode("split") });
+  commands.register({ id: "view.live", label: "Live view", shortcut: "Mod-4", enabled: hasDoc, run: setMode("live") });
   commands.register({
     id: "view.toggleSource",
     label: "Toggle Rendered / Source",
@@ -720,6 +880,7 @@ async function main(): Promise<void> {
   // ---- host events: second instance, drag and drop, window close
   const handleHostEvent = (e: HostEvent) => {
     log.info(`host event: ${e.type} ${e.path}`);
+    if (e.type === "folder") return void openFolder(e.path);
     // A file named by another launch is opened as asked; a dropped one must be Markdown.
     if (e.type === "open" || isMarkdownPath(e.path)) void ws.open(e.path);
     else layout.setStatus(`Not a Markdown file: ${fileName(e.path)}`);
@@ -757,6 +918,7 @@ async function main(): Promise<void> {
   if (testMode) {
     handle.testHooks = overrides;
     handle.outline = outline;
+    handle.files = loadFiles;
     handle.opened = opened;
     handle.state = state;
     handle.palette = palette;
@@ -780,6 +942,7 @@ async function main(): Promise<void> {
   // ---- what to open: the tabs of this page's previous life (renderer
   // restart), else the command-line files; the last one is active.
   if (!(await ws.restoreSession())) {
+    if (!settings.get("session.reopen")) state.setFolder(null); // the opened folder belongs to the last session
     const files = await host.initialFiles().catch((e) => {
       log.error(`cannot read the command-line files: ${e}`);
       return [] as string[];
@@ -787,7 +950,10 @@ async function main(): Promise<void> {
     if (files.length) await ws.openMany(files);
     // No files asked for: the tabs of the last session come back (FR-FILE-07), if the user wants that.
     else if (settings.get("session.reopen") && state.session) await ws.restorePersisted(state.session);
+    const folder = await host.initialFolder().catch(() => null);
+    if (folder !== null) void openFolder(folder);
   }
+  showFiles();
 
   // ---- settings.json edited on disk applies live (FR-APP-02): the shell's file watcher reports it (S10; it was polled before)
   let settingsMtime = await host.settingsMtime().catch(() => null);
@@ -818,6 +984,7 @@ async function main(): Promise<void> {
     log.info(`resume detected (timer gap ${Math.round(gapMs / 1000)} s): re-checking ${ws.docs.length} tab(s)`);
     await external.recheckAll();
     await appearance.recheck();
+    void files?.then((f) => f.refresh());
     await checkSettings();
     retryImages();
   };

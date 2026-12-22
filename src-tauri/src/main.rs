@@ -3,8 +3,11 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod clipboard;
 mod drafts;
+mod export;
 mod files;
+mod folders;
 mod logging;
 mod pdf;
 mod profile;
@@ -119,6 +122,30 @@ fn show_main(app: &AppHandle) {
     }
 }
 
+/// The user opened something from outside: the window comes up, also when it is minimised.
+fn bring_to_front(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+/// macOS hands over files and folders (double-click, Open With, a drop on the Dock icon) in an open-documents event, not on the
+/// command line. On a cold start it comes before the page is ready: the events wait in the queue, and the page takes
+/// them after the last session is restored, so the opened file ends up as the active tab
+/// and an opened folder replaces the remembered one.
+#[cfg(target_os = "macos")]
+fn on_opened(app: &AppHandle, urls: &[tauri::Url]) {
+    for path in files::paths_from_urls(urls) {
+        logging::info(&format!("open event: {path}"));
+        emit_host_event(app, json!({ "type": folders::event_type(&path, "open"), "path": path }));
+    }
+    // A window that is still loading stays hidden until its first frame.
+    if app.state::<AppState>().shown.load(Ordering::SeqCst) {
+        bring_to_front(app);
+    }
+}
+
 /// The front end calls this once the first frame is painted: logs the timings
 /// and shows the window (it is created hidden to avoid a white flash).
 #[tauri::command]
@@ -203,7 +230,7 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
             for p in paths {
                 let path = p.to_string_lossy().into_owned();
                 logging::info(&format!("drop event: {path}"));
-                emit_host_event(window.app_handle(), json!({ "type": "drop", "path": path }));
+                emit_host_event(window.app_handle(), json!({ "type": folders::event_type(&path, "drop"), "path": path }));
             }
         }
         _ => {}
@@ -235,12 +262,9 @@ fn main() {
             logging::info(&format!("second instance forwarded {} path(s)", paths.len()));
             for path in paths {
                 logging::info(&format!("open event: {path}"));
-                emit_host_event(app, json!({ "type": "open", "path": path }));
+                emit_host_event(app, json!({ "type": folders::event_type(&path, "open"), "path": path }));
             }
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
+            bring_to_front(app);
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -296,8 +320,15 @@ fn main() {
             drafts::draft_clear,
             files::pick_files,
             files::pick_save_path,
+            folders::list_dir,
+            folders::initial_folder,
+            folders::pick_folder,
             pdf::pick_pdf_path,
             pdf::export_pdf,
+            pdf::print_page,
+            export::pick_export_path,
+            export::write_bytes,
+            export::image_data_url,
             set_title,
             is_test_mode,
             close_ack,
@@ -313,6 +344,9 @@ fn main() {
             system::log_dir,
             system::is_debug_build,
             system::clipboard_text,
+            clipboard::clipboard_html,
+            clipboard::clipboard_save_image,
+            clipboard::save_pasted_image,
             log_msg,
             app_ready,
             theme::set_window_theme,
@@ -321,6 +355,7 @@ fn main() {
             styles::style_read,
             watcher::watch_file,
             watcher::unwatch_file,
+            watcher::watch_dirs,
             watcher::watch_rearm,
             window::test_set_window,
             window::test_get_window,
@@ -338,8 +373,15 @@ fn main() {
             drafts::draft_clear,
             files::pick_files,
             files::pick_save_path,
+            folders::list_dir,
+            folders::initial_folder,
+            folders::pick_folder,
             pdf::pick_pdf_path,
             pdf::export_pdf,
+            pdf::print_page,
+            export::pick_export_path,
+            export::write_bytes,
+            export::image_data_url,
             set_title,
             is_test_mode,
             close_ack,
@@ -355,6 +397,9 @@ fn main() {
             system::log_dir,
             system::is_debug_build,
             system::clipboard_text,
+            clipboard::clipboard_html,
+            clipboard::clipboard_save_image,
+            clipboard::save_pasted_image,
             log_msg,
             app_ready,
             theme::set_window_theme,
@@ -363,13 +408,20 @@ fn main() {
             styles::style_read,
             watcher::watch_file,
             watcher::unwatch_file,
+            watcher::watch_dirs,
             watcher::watch_rearm
         ])
     };
 
-    builder
-        .run(tauri::generate_context!())
-        .unwrap_or_else(|e| logging::error(&format!("tauri run failed: {e}")));
+    match builder.build(tauri::generate_context!()) {
+        Ok(app) => app.run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &_event {
+                on_opened(_app, urls);
+            }
+        }),
+        Err(e) => logging::error(&format!("tauri run failed: {e}")),
+    }
 }
 
 #[cfg(test)]
@@ -414,6 +466,8 @@ mod capability_tests {
             .collect();
         assert!(perms.iter().any(|p| p == "opener:allow-open-url"));
         assert!(perms.iter().any(|p| p == "opener:allow-default-urls"));
+        // "Show in folder" selects the file (S17, S11-02).
+        assert!(perms.iter().any(|p| p == "opener:allow-reveal-item-in-dir"));
     }
 
     /// The installer registers the ProgId the app compares against (system::PROG_ID) for both extensions.
@@ -426,6 +480,19 @@ mod capability_tests {
         assert_eq!(exts, ["md", "markdown"]);
         let hooks = include_str!("../installer-hooks.nsh");
         assert!(hooks.contains(&format!("\"{}\"", crate::system::PROG_ID)), "the installer hooks use the same ProgId");
+    }
+
+    /// tauri.macos.conf.json replaces the whole association list, so it repeats the Markdown entry. It adds folders, for
+    /// Open With and drops on the Dock icon; as an alternate handler, so that Finder stays the app that opens folders.
+    #[test]
+    fn macos_adds_folders_as_an_alternate_handler() {
+        let base: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).expect("valid JSON");
+        let mac: serde_json::Value = serde_json::from_str(include_str!("../tauri.macos.conf.json")).expect("valid JSON");
+        let assoc = mac["bundle"]["fileAssociations"].as_array().expect("association list");
+        assert_eq!(assoc.len(), 2);
+        assert_eq!(assoc[0], base["bundle"]["fileAssociations"][0], "the Markdown entry is the same in both files");
+        assert_eq!(assoc[1]["contentTypes"], serde_json::json!(["public.folder"]));
+        assert_eq!(assoc[1]["rank"], "Alternate");
     }
 
     /// The test-mode and the normal handler lists must hold the same commands (the test one only adds `test_*`): a command

@@ -39,10 +39,11 @@ describe("SettingsStore", () => {
   });
 
   it("ignores values of the wrong type", async () => {
-    const { host } = fakeHost({ theme: "purple", "outline.visible": "yes", "outline.width": -5 });
+    const { host } = fakeHost({ theme: "purple", "outline.visible": "yes", "outline.width": -5, "panel.tab": "search" });
     const s = new SettingsStore(host);
     await s.load();
     expect(s.get("theme")).toBe("system");
+    expect(s.get("panel.tab")).toBe("outline");
     expect(s.get("outline.visible")).toBe(true);
     expect(s.get("outline.width")).toBe(260);
   });
@@ -168,6 +169,27 @@ describe("S08 settings", () => {
   });
 });
 
+describe("S17 settings", () => {
+  it("autosave and spell checking are off by default", () => {
+    expect(DEFAULTS.autosave).toBe("off");
+    expect(DEFAULTS["autosave.delay"]).toBe(5);
+    expect(DEFAULTS["editor.spellcheck"]).toBe(false);
+  });
+
+  it("validates the autosave mode and pause", async () => {
+    const bad = new SettingsStore(fakeHost({ autosave: "always", "autosave.delay": 0, "editor.spellcheck": "yes" }).host);
+    await bad.load();
+    expect(bad.get("autosave")).toBe("off");
+    expect(bad.get("autosave.delay")).toBe(5);
+    expect(bad.get("editor.spellcheck")).toBe(false);
+    const good = new SettingsStore(fakeHost({ autosave: "focus", "autosave.delay": 30, "editor.spellcheck": true }).host);
+    await good.load();
+    expect(good.get("autosave")).toBe("focus");
+    expect(good.get("autosave.delay")).toBe(30);
+    expect(good.get("editor.spellcheck")).toBe(true);
+  });
+});
+
 describe("modeForNewDoc", () => {
   it("opens a new document in Split instead of Rendered, otherwise in the default mode", () => {
     expect(modeForNewDoc("rendered")).toBe("split");
@@ -192,6 +214,14 @@ describe("S09 settings", () => {
     const s = new SettingsStore(host);
     await s.load();
     expect(s.get("defaultMode")).toBe("last");
+  });
+
+  it("accepts Live as the default mode (S18); a new empty document opens in Live then", async () => {
+    const { host } = fakeHost({ defaultMode: "live" });
+    const s = new SettingsStore(host);
+    await s.load();
+    expect(s.get("defaultMode")).toBe("live");
+    expect(modeForNewDoc("live")).toBe("live");
   });
 
   it("a new empty document still opens in Split when the resolved default is Rendered", () => {

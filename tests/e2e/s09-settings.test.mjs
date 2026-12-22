@@ -110,7 +110,7 @@ describe("S09 settings, palette and integration", () => {
     await app.waitFor(`!!document.getElementById('palette')`);
     const row = await E(app, `(() => { const r = document.querySelector('.palette-item[data-command="format.bold"]'); return { off: r.classList.contains('disabled'), why: r.querySelector('.palette-reason')?.textContent }; })()`);
     assert.equal(row.off, true);
-    assert.match(row.why, /Source or Split/);
+    assert.match(row.why, /Source, Split or Live/);
     await app.key("ArrowDown");
     assert.equal(await E(app, `document.querySelector('.palette-item[aria-selected="true"]').id`), "palette-item-1");
     await app.key("ArrowUp");
@@ -546,7 +546,8 @@ describe("S09 settings, palette and integration", () => {
     await app.waitFor(`!!document.getElementById('context-menu')`);
     assert.equal(await E(app, `${ws}.active.view.state.selection.main.head`) > pos, true, "the cursor moved to the click");
     const labels = await E(app, `[...document.querySelectorAll('#context-menu .ctx-item')].map((b) => b.querySelector('.menu-label').textContent + (b.disabled ? ' (off)' : ''))`);
-    assert.deepEqual(labels, ["Cut (off)", "Copy (off)", "Paste", "Select all", "Standardize table"]);
+    // S17 added the row and column edits before Standardize table.
+    assert.deepEqual(labels, ["Cut (off)", "Copy (off)", "Paste", "Select all", "Insert row below", "Insert column right", "Delete row", "Delete column", "Standardize table"]);
     // Escape closes it and the focus is in the editor again.
     await app.key("Escape");
     await app.waitFor(`!document.getElementById('context-menu')`);
@@ -554,10 +555,9 @@ describe("S09 settings, palette and integration", () => {
     // Keyboard: Shift+F10 opens it at the cursor; Down + Enter chooses.
     await app.key("Shift+F10");
     await app.waitFor(`!!document.getElementById('context-menu')`);
-    // The enabled entries are Paste, Select all and Standardize table: the third is the last.
-    await app.key("ArrowDown");
-    await app.key("ArrowDown");
-    await app.key("ArrowDown");
+    // The enabled entries are Paste, Select all, the four table edits and Standardize table: the seventh is the last.
+    for (let i = 0; i < 7; i++) await app.key("ArrowDown");
+    assert.equal(await E(app, `document.querySelector("#context-menu .ctx-item.active")?.id`), "ctx-standardize-table");
     await app.key("Enter");
     await app.waitFor(`${ws}.active.text !== ${JSON.stringify(before)}`);
     assert.ok(!(await exists(app, "#context-menu")));
@@ -844,10 +844,10 @@ describe("S09 settings, palette and integration", () => {
     const app = await start({ files: [fixture("plain.md")] });
     await app.waitFor(`!!${ws}.active`);
     assert.equal(await E(app, `document.getElementById('mode-split').title`), "Split (Ctrl+3)");
-    assert.equal(await E(app, `document.getElementById('outline-toggle').title`), "Outline (Ctrl+Shift+O)");
+    assert.equal(await E(app, `document.getElementById('panel-tab-outline').title`), "Outline (Ctrl+Shift+O)");
     await E(app, `window.__mdtiger.settings.set('keys', { 'view.split': 'Alt-s', 'outline.toggle': null, 'format.bold': 'Mod-Shift-b' })`);
     await app.waitFor(`document.getElementById('mode-split').title === 'Split (Alt+S)'`);
-    assert.equal(await E(app, `document.getElementById('outline-toggle').title`), "Outline");
+    assert.equal(await E(app, `document.getElementById('panel-tab-outline').title`), "Outline");
     await setMode(app, "source");
     await app.waitFor(`document.getElementById('fmt-bold').title === 'Bold (Ctrl+Shift+B)'`);
     await E(app, `window.__mdtiger.settings.set('keys', {})`);

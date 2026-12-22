@@ -35,12 +35,13 @@ import type { Mode } from "../core/doc";
 import type { EditorState } from "@codemirror/state";
 import { codeBlocker, type FormatState, formatStateAt } from "../editor/formatting";
 import { inTable } from "../editor/tables";
+import { TABLE_EDITS } from "../editor/formatCommands";
 import { formatShortcut } from "../core/keys";
 
 /** Why formatting is unavailable right now, or null when it is available. The one place that decides. */
 export function formattingBlocker(hasDoc: boolean, mode: Mode | null): string | null {
   if (!hasDoc) return "Open a document to format it";
-  if (mode === "rendered") return "Switch to Source or Split to edit";
+  if (mode === "rendered") return "Switch to Source, Split or Live to edit";
   return null;
 }
 
@@ -391,7 +392,28 @@ export function mountFormatToolbar(parent: HTMLElement, host: FormatToolbarHost)
         close();
         run("table.standardizeAll");
       }, undefined, false, "fmt-standardize-all"),
+      ...(here && cur ? structureRows(cur.state, close) : []),
     ];
+  }
+  /** Rows, columns and alignment of the table under the cursor (FR-TABLE-04); only shown inside a table. The rows come
+   *  with the lazily loaded table edits (S17: they are not in the startup bundle). */
+  function structureRows(state: EditorState, close: () => void): HTMLElement[] {
+    const box = document.createElement("div");
+    void import("../editor/tableEdit").then(({ columnAlignAt, tableEditWhy }) => {
+      const align = columnAlignAt(state);
+      TABLE_EDITS.forEach(([edit, label], i) => {
+        if (i === 0 || i === 3 || i === 6 || i === 8) box.append(sepRow());
+        const id = `table.${edit}`;
+        const checked = edit.startsWith("align") && align === edit.slice(5).toLowerCase();
+        const b = menuRow(label, shortcutOf(id), !checked && tableEditWhy(state, edit) !== null, () => {
+          close();
+          run(id);
+        }, undefined, checked, `fmt-table-${edit}`);
+        b.classList.toggle("fmt-current", checked); // the column's alignment now
+        box.append(b);
+      });
+    });
+    return [box];
   }
   function tableMenu(close: () => void): HTMLElement {
     const m = document.createElement("div");

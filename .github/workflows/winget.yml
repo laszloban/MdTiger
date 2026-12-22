@@ -1,0 +1,78 @@
+# Submits a published release to the Windows Package Manager (microsoft/winget-pkgs) as MdTiger.MdTiger.
+#
+# Runs when a release is published (not for prereleases: winget takes plain versions only), or by hand for a tag.
+# It downloads the installer from the release, checks it against SHA256SUMS.txt, writes the manifest with
+# tools/winget-manifest.mjs and submits it with wingetcreate, which forks microsoft/winget-pkgs into the account of
+# the token and opens the pull request there. Needs the repository secret WINGET_TOKEN: a classic personal access
+# token with the public_repo scope (see winget/README.md). Without it the manifest is built and uploaded as an
+# artifact, and nothing is submitted.
+name: winget
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v1.1.0"
+        required: true
+      submit:
+        description: "Open the pull request on microsoft/winget-pkgs"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  winget:
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.release.prerelease }}
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Installer and its hash
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = $env:TAG -replace '^v', ''
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "winget takes plain versions only, not '$env:TAG'" }
+          $file = "MdTiger_${version}_x64-setup.exe"
+          gh release download $env:TAG -R $env:GITHUB_REPOSITORY -p $file -p SHA256SUMS.txt -D dl
+          $sha = (Get-FileHash "dl/$file" -Algorithm SHA256).Hash.ToLower()
+          $m = [regex]::Match((Get-Content dl/SHA256SUMS.txt -Raw), "(?m)^([0-9a-f]{64}) \*$([regex]::Escape($file))\r?$")
+          if (-not $m.Success -or $m.Groups[1].Value -ne $sha) { throw "$file does not match SHA256SUMS.txt" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "SHA256=$sha" >> $env:GITHUB_ENV
+          "Installer $file, SHA-256 $sha"
+
+      - name: Manifest
+        shell: pwsh
+        run: node tools/winget-manifest.mjs $env:VERSION $env:SHA256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winget-manifest-${{ env.VERSION }}
+          path: winget/manifests/m/MdTiger/MdTiger/${{ env.VERSION }}
+
+      - name: Submit to microsoft/winget-pkgs
+        if: ${{ github.event_name == 'release' || inputs.submit }}
+        shell: pwsh
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (-not $env:WINGET_TOKEN) {
+            "::warning::The WINGET_TOKEN secret is not set: the manifest is in the artifact, nothing was submitted (winget/README.md)."
+            exit 0
+          }
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          .\wingetcreate.exe submit "winget/manifests/m/MdTiger/MdTiger/$env:VERSION" --token $env:WINGET_TOKEN
+          if ($LASTEXITCODE -ne 0) { throw "wingetcreate failed ($LASTEXITCODE)" }

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULTS, type ThemeSetting } from "../core/settings";
+import { forceLightTheme } from "./printing";
 import { mountTheme, resolveTheme } from "./theme";
 
 describe("resolveTheme", () => {
@@ -78,5 +79,34 @@ describe("mountTheme", () => {
     expect(t.effective()).toBe("light");
     f.choose("dark");
     expect(f.host.setWindowTheme).toHaveBeenLastCalledWith("dark");
+  });
+});
+
+describe("theme while printing (#13)", () => {
+  it("does not follow the OS while a printout is made, and catches up when it ends", () => {
+    const f = fakes("system", true);
+    const t = mountTheme(f.settings, f.host, f.root, f.mq);
+    const seen: string[] = [];
+    t.onApplied((x) => seen.push(x));
+    const restore = forceLightTheme(f.root);
+    f.os(false); // the print engine reports a light scheme
+    expect(seen).toEqual([]);
+    expect(t.effective()).toBe("dark");
+    restore();
+    expect(f.root.dataset.theme).toBe("light"); // the OS really is light now
+    expect(seen).toEqual(["light"]);
+    expect("printing" in f.root.dataset).toBe(false);
+  });
+  it("re-renders nothing when the scheme is back to dark when printing ends", () => {
+    const f = fakes("system", true);
+    const t = mountTheme(f.settings, f.host, f.root, f.mq);
+    const seen: string[] = [];
+    t.onApplied((x) => seen.push(x));
+    const restore = forceLightTheme(f.root);
+    f.os(false);
+    f.os(true);
+    restore();
+    expect(seen).toEqual([]);
+    expect(f.root.dataset.theme).toBe("dark");
   });
 });
