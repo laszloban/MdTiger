@@ -3,6 +3,9 @@
 //! it over the target, which a watch on the file itself misses), keeps only events for the named files, waits 200 ms
 //! after the last event for a path (one save is several events) and emits one `file-event` per path:
 //! `{type: "changed", path, mtime}` or `{type: "removed", path}`.
+//!
+//! The Files tree (S20) names whole folders instead (`watch_dirs`): a file or folder that appears, goes away or is renamed
+//! directly in one of them is reported as one `dir-event` with the path of the folder.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -132,6 +135,76 @@ impl Registry {
     }
 }
 
+/// The folders the Files tree shows, each with its own watcher.
+pub struct DirRegistry {
+    /// folder as named -> its watcher.
+    dirs: HashMap<String, RecommendedWatcher>,
+    pending: Pending,
+}
+
+/// Whether an event can change a folder's listing: a file's own data and metadata cannot.
+fn changes_listing(kind: &EventKind) -> bool {
+    use notify::event::ModifyKind;
+    !matches!(kind, EventKind::Access(_) | EventKind::Modify(ModifyKind::Data(_) | ModifyKind::Metadata(_)))
+}
+
+impl DirRegistry {
+    pub fn new(pending: Pending) -> Self {
+        DirRegistry { dirs: HashMap::new(), pending }
+    }
+
+    fn make_watcher(&self, dir: &str) -> Result<RecommendedWatcher, String> {
+        let pending = self.pending.clone();
+        let name = dir.to_owned();
+        let mut w = notify::recommended_watcher(move |res: notify::Result<notify::Event>| match res {
+            Ok(ev) if changes_listing(&ev.kind) => {
+                // The first event starts the wait and later ones do not extend it: a file that is written all the time
+                // must not hold the report back for ever.
+                let mut p = pending.lock().unwrap_or_else(|e| e.into_inner());
+                p.entry(name.clone()).or_insert_with(|| (name.clone(), Instant::now()));
+            }
+            Ok(_) => {}
+            Err(e) => logging::warn(&format!("watch error: {e}")),
+        })
+        .map_err(|e| e.to_string())?;
+        w.watch(Path::new(dir), RecursiveMode::NonRecursive).map_err(|e| e.to_string())?;
+        Ok(w)
+    }
+
+    /// Watches exactly these folders. One that cannot be watched is logged and left out.
+    pub fn set(&mut self, dirs: &[String]) {
+        self.dirs.retain(|d, _| dirs.contains(d));
+        for d in dirs {
+            if self.dirs.contains_key(d) {
+                continue;
+            }
+            match self.make_watcher(d) {
+                Ok(w) => {
+                    self.dirs.insert(d.clone(), w);
+                }
+                Err(e) => logging::warn(&format!("watch: cannot watch folder {d}: {e}")),
+            }
+        }
+    }
+
+    /// Drops every watcher and creates them again (resume from sleep).
+    pub fn rearm(&mut self) {
+        let dirs: Vec<String> = self.dirs.drain().map(|(d, _)| d).collect();
+        self.set(&dirs);
+    }
+}
+
+static DIR_REGISTRY: OnceLock<Mutex<DirRegistry>> = OnceLock::new();
+static DIR_PENDING: OnceLock<Pending> = OnceLock::new();
+
+fn dir_pending() -> &'static Pending {
+    DIR_PENDING.get_or_init(Default::default)
+}
+
+fn dir_registry() -> &'static Mutex<DirRegistry> {
+    DIR_REGISTRY.get_or_init(|| Mutex::new(DirRegistry::new(dir_pending().clone())))
+}
+
 static REGISTRY: OnceLock<Mutex<Registry>> = OnceLock::new();
 static PENDING: OnceLock<Pending> = OnceLock::new();
 /// Test hook: events are swallowed (a watcher that "missed" a change while the machine slept).
@@ -169,6 +242,11 @@ fn start_debouncer(app: AppHandle) {
             };
             let _ = app.emit("file-event", payload);
         }
+        for path in take_due(dir_pending(), Instant::now(), DEBOUNCE) {
+            if !PAUSED.load(Ordering::SeqCst) {
+                let _ = app.emit("dir-event", json!({ "path": path }));
+            }
+        }
     });
 }
 
@@ -188,9 +266,17 @@ pub fn unwatch_file(path: String) {
     registry().lock().unwrap_or_else(|e| e.into_inner()).unwatch(&path);
 }
 
+/// Watches exactly these folders for the Files tree (an empty list stops it). Off the main thread, like `list_dir`.
+#[tauri::command(async)]
+pub fn watch_dirs(app: AppHandle, paths: Vec<String>) {
+    start_debouncer(app);
+    dir_registry().lock().unwrap_or_else(|e| e.into_inner()).set(&paths);
+}
+
 /// Re-creates every folder watcher (resume from sleep).
 #[tauri::command]
 pub fn watch_rearm() {
+    dir_registry().lock().unwrap_or_else(|e| e.into_inner()).rearm();
     let mut r = registry().lock().unwrap_or_else(|e| e.into_inner());
     r.rearm();
     logging::info(&format!("watch: re-armed, {} file(s)", r.watched()));
@@ -288,5 +374,50 @@ mod tests {
         reg.rearm();
         fs::write(&a, "changed").unwrap();
         assert!(wait_for(&pending, &key_of(&a.to_string_lossy())));
+    }
+
+    #[test]
+    fn a_watched_folder_reports_new_renamed_and_deleted_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        let name = dir.path().to_string_lossy().into_owned();
+        let pending: Pending = Default::default();
+        let mut reg = DirRegistry::new(pending.clone());
+        reg.set(&[name.clone()]);
+        let file = dir.path().join("new.md");
+        fs::write(&file, "x").unwrap();
+        assert!(wait_for(&pending, &name), "new file not seen");
+        std::thread::sleep(Duration::from_millis(300)); // late events of the step before
+        pending.lock().unwrap().clear();
+        let renamed = dir.path().join("renamed.md");
+        fs::rename(&file, &renamed).unwrap();
+        assert!(wait_for(&pending, &name), "rename not seen");
+        std::thread::sleep(Duration::from_millis(300));
+        pending.lock().unwrap().clear();
+        reg.rearm();
+        fs::remove_file(&renamed).unwrap();
+        assert!(wait_for(&pending, &name), "delete not seen after a re-arm");
+    }
+
+    #[test]
+    fn the_watched_folders_are_exactly_the_ones_named_last() {
+        let a = tempfile::tempdir().unwrap();
+        let b = tempfile::tempdir().unwrap();
+        let (a, b) = (a.path().to_string_lossy().into_owned(), b.path().to_string_lossy().into_owned());
+        let mut reg = DirRegistry::new(Default::default());
+        reg.set(&[a.clone(), "/no/such/folder".into()]);
+        assert_eq!(reg.dirs.keys().collect::<Vec<_>>(), [&a]);
+        reg.set(&[b.clone()]);
+        assert_eq!(reg.dirs.keys().collect::<Vec<_>>(), [&b]);
+        reg.set(&[]);
+        assert!(reg.dirs.is_empty());
+    }
+
+    #[test]
+    fn writing_to_a_file_does_not_change_the_listing() {
+        use notify::event::{CreateKind, DataChange, ModifyKind, RemoveKind, RenameMode};
+        assert!(!changes_listing(&EventKind::Modify(ModifyKind::Data(DataChange::Content))));
+        assert!(changes_listing(&EventKind::Modify(ModifyKind::Name(RenameMode::Any))));
+        assert!(changes_listing(&EventKind::Create(CreateKind::File)));
+        assert!(changes_listing(&EventKind::Remove(RemoveKind::Any)));
     }
 }

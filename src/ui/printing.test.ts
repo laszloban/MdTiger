@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dirName, forceLightTheme, pdfNameFor } from "./printing";
+import { dirName, forceLightTheme } from "./printing";
+import { exportNameFor, pdfNameFor } from "./exportFile";
 import { DEFAULTS, SettingsStore } from "../core/settings";
 
 describe("pdf names and folders", () => {
@@ -7,6 +8,7 @@ describe("pdf names and folders", () => {
     expect(pdfNameFor({ path: "C:\\docs\\Notes.md", title: "Notes.md" })).toBe("Notes.pdf");
     expect(pdfNameFor({ path: "/a/b/readme.markdown", title: "readme.markdown" })).toBe("readme.pdf");
     expect(pdfNameFor({ path: null, title: "Untitled 2" })).toBe("Untitled 2.pdf");
+    expect(exportNameFor({ path: "C:\\docs\\Notes.md", title: "Notes.md" }, "html")).toBe("Notes.html");
   });
 
   it("finds the folder of a path", () => {

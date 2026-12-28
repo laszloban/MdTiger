@@ -35,7 +35,15 @@ export const PAIRS = [
   ["tok-property", ["bg", "bg-code"], TEXT],
   ["tok-name", ["bg", "bg-code"], TEXT],
   ["tok-operator", ["bg", "bg-code"], TEXT],
+  ["tok-math", ["bg", "bg-code"], TEXT],
   ["danger", ["bg", "bg-code"], TEXT],
+  ["alert-note", ["bg"], TEXT],
+  ["alert-tip", ["bg"], TEXT],
+  ["alert-important", ["bg"], TEXT],
+  ["alert-warning", ["bg"], TEXT],
+  ["alert-caution", ["bg"], TEXT],
+  ["fg", ["diagram-fill"], TEXT],
+  ["accent", ["diagram-fill"], UI],
 ];
 
 /** Custom properties of one theme block: { name: value }. */

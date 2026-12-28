@@ -93,22 +93,52 @@ body {
   opacity: 0.5;
 }
 
-.outline-head {
+.panel-tabs {
   flex: none;
   display: flex;
-  align-items: center;
   gap: 2px;
-  padding: 4px 6px 2px 12px;
+  padding: 4px 6px 0;
 }
-.outline-title {
-  flex: 1;
+.panel-tab {
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
   color: var(--fg-muted);
+  font: inherit;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  cursor: pointer;
+}
+.panel-tab:hover {
+  color: var(--fg);
+}
+.panel-tab[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--fg);
+}
+.panel-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.panel-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.outline-head,
+.files-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 6px 6px 8px;
 }
 .outline-button {
+  flex: none;
   width: 24px;
   height: 24px;
 }
@@ -122,12 +152,9 @@ body {
   font: inherit;
   font-size: 12px;
 }
-.outline-filter-row {
-  flex: none;
-  padding: 2px 8px 6px;
-}
 #outline-filter {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: 24px;
   padding: 0 6px;
   border: 1px solid var(--border);
@@ -140,7 +167,8 @@ body {
   outline: 1px solid var(--accent);
   border-color: var(--accent);
 }
-#outline-tree {
+#outline-tree,
+#files-tree {
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -172,7 +200,8 @@ body {
   background: var(--bg-find-match);
   font-weight: 600;
 }
-#outline-tree:focus-visible .ol-row.focused {
+#outline-tree:focus-visible .ol-row.focused,
+#files-tree:focus-visible .ol-row.focused {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -201,6 +230,27 @@ body {
 #outline-empty {
   padding: 8px 12px;
   color: var(--fg-muted);
+}
+#files-root {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.files-icon {
+  flex: none;
+  display: inline-flex;
+  margin-right: 5px;
+  color: var(--fg-muted);
+}
+#files-empty {
+  padding: 8px 12px;
+  color: var(--fg-muted);
+}
+#files-empty p {
+  margin: 0 0 8px;
 }
 #outline-toggle[aria-pressed="true"] {
   background: var(--bg-hover);
@@ -602,13 +652,108 @@ textarea {
 .tok-punctuation { color: var(--tok-operator); }
 .tok-monospace { color: var(--tok-string); }
 
-/* Live preview (experimental) */
-.lp-h { font-weight: 600; }
-.lp-h1 { font-size: 1.8em; }
-.lp-h2 { font-size: 1.45em; }
-.lp-h3 { font-size: 1.2em; }
-.lp-h4 { font-size: 1.05em; }
-.lp-image { max-width: 100%; max-height: 320px; display: block; }
+/* Live preview (S18): the source editor drawn rendered in place (src/editor/livePreview.ts adds the class lp-on). */
+.cm-editor.lp-on .cm-scroller {
+  font-family: var(--font-body);
+  font-size: calc(var(--font-size-content) * var(--zoom));
+  line-height: 1.65;
+}
+.cm-editor.lp-on .cm-content {
+  /* The column of the rendered view: the content width scaled by the zoom (full width: appearance.ts). */
+  max-width: calc(var(--render-width) * var(--zoom));
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 24px 28px 64px;
+}
+.cm-editor.lp-on .tok-heading {
+  color: var(--fg);
+}
+.cm-editor.lp-on .cm-line.lp-h {
+  font-weight: 650;
+  line-height: 1.3;
+  padding-top: 0.35em;
+}
+.cm-editor.lp-on .lp-h1 { font-size: 2em; }
+.cm-editor.lp-on .lp-h2 { font-size: 1.6em; }
+.cm-editor.lp-on .lp-h3 { font-size: 1.3em; }
+.cm-editor.lp-on .lp-h4 { font-size: 1.15em; }
+.cm-editor.lp-on .lp-h5 { font-size: 1em; }
+.cm-editor.lp-on .lp-h6 { font-size: 0.9em; color: var(--fg-muted); }
+.cm-editor.lp-on .lp-setext-mark { font-size: 0.5em; line-height: 1; }
+/* Code: inline code, and the lines of a code block or table while it shows its Markdown. */
+.cm-editor.lp-on .lp-icode {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--bg-code);
+  border-radius: 4px;
+  padding: 0.1em 0.2em;
+}
+.cm-editor.lp-on .cm-line.lp-raw {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--bg-code);
+}
+.cm-editor.lp-on .lp-del {
+  text-decoration: line-through;
+}
+.cm-editor.lp-on .lp-link {
+  color: var(--tok-link);
+}
+.cm-editor.lp-on .lp-link .tok-link,
+.cm-editor.lp-on .lp-link .tok-url {
+  color: inherit;
+}
+.cm-editor.lp-on .cm-line.lp-quote {
+  border-left: 4px solid var(--border);
+  padding-left: 1em;
+  color: var(--fg-muted);
+}
+/* A bullet drawn by CSS (no glyphs in the UI). */
+.cm-editor.lp-on .lp-bullet {
+  display: inline-block;
+  width: 0.38em;
+  height: 0.38em;
+  margin: 0 0.1em 0 0.05em;
+  vertical-align: 0.18em;
+  border-radius: 50%;
+  background: currentColor;
+}
+.cm-editor.lp-on .lp-hr {
+  display: inline-block;
+  width: 100%;
+  height: 2px;
+  vertical-align: middle;
+  background: var(--border);
+}
+.cm-editor.lp-on .lp-task {
+  margin: 0 0.2em 0 0;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.cm-editor.lp-on .lp-image img.md-image {
+  display: block;
+  max-width: 100%;
+}
+.cm-editor.lp-on .lp-image.image-placeholder:not(.image-loaded) {
+  color: var(--fg-muted);
+}
+.cm-editor.lp-on .lp-math {
+  cursor: text;
+}
+/* A rendered block in the editor: the rendered view's styles, without its page padding. */
+.cm-editor.lp-on .lp-block.rendered-doc {
+  max-width: none;
+  /* The text of a line sits inside CodeMirror's line padding: line the block up with it. */
+  margin: 0 2px 0 6px;
+  padding: 0.25em 0;
+  font-family: var(--font-body);
+  font-size: 1em;
+  cursor: text;
+}
+.cm-editor.lp-on .lp-block > :last-child {
+  margin-bottom: 0;
+}
 
 /* Find bar and go to line (docked above the editor) */
 #dock {
@@ -690,6 +835,69 @@ textarea {
 .dock-hint {
   color: var(--fg-muted);
 }
+/* Search all open tabs (S17): the result list under the find row. */
+.find-all-results {
+  max-height: 40vh;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
+}
+.find-all-results[hidden] {
+  display: none;
+}
+.find-all-summary {
+  color: var(--fg-muted);
+  padding: 2px 6px;
+}
+.find-all-title {
+  display: flex;
+  gap: 8px;
+  padding: 4px 6px 2px;
+  font-weight: 600;
+}
+.find-all-group.active .find-all-title {
+  color: var(--accent-text);
+}
+.find-all-count {
+  color: var(--fg-muted);
+  font-weight: normal;
+}
+.find-all-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 6px 2px 18px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.find-all-row:hover,
+.find-all-row:focus-visible {
+  background: var(--bg-hover);
+}
+.find-all-row:focus-visible {
+  outline: 1px solid var(--focus-ring);
+}
+.find-all-line {
+  min-width: 40px;
+  color: var(--fg-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.find-all-text {
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+}
+.find-all-hit {
+  background: var(--bg-find-match);
+  border-radius: 2px;
+}
 
 /* ---------------------------------------------------------------- S04 */
 :root {
@@ -742,10 +950,13 @@ textarea {
 #workarea[data-mode="rendered"] #pane-source,
 #workarea[data-mode="rendered"] #split-divider,
 #workarea[data-mode="source"] #pane-rendered,
-#workarea[data-mode="source"] #split-divider {
+#workarea[data-mode="source"] #split-divider,
+#workarea[data-mode="live"] #pane-rendered,
+#workarea[data-mode="live"] #split-divider {
   display: none;
 }
-#workarea[data-mode="source"] #pane-source {
+#workarea[data-mode="source"] #pane-source,
+#workarea[data-mode="live"] #pane-source {
   flex: 1;
 }
 #workarea[data-mode="split"] #pane-source {
@@ -1331,6 +1542,11 @@ textarea {
   align-items: center;
   gap: 8px;
 }
+/* The alignment the column under the cursor has now (S17). */
+.fmt-menu .menu-item.fmt-current {
+  color: var(--accent-text);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
 .tp {
   padding: 6px 8px 8px;
 }
@@ -1837,4 +2053,278 @@ textarea {
   text-decoration: underline dotted;
   text-decoration-color: var(--fg-muted);
   text-underline-offset: 3px;
+}
+
+/* ---------------------------------------------------------------- S13 TeX math */
+/* Source mode: the extent of a formula in a faint colour; the delimiters stay muted. */
+.tok-math {
+  color: var(--tok-math);
+}
+
+@layer render {
+  /* Until MathJax has typeset it (and when it fails) a formula shows its TeX. */
+  .rendered-doc :is(.math-inline, .math-display):not([data-state="done"]) {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    color: var(--fg-muted);
+    white-space: pre-wrap;
+  }
+  .rendered-doc .math-inline svg {
+    display: inline;
+    overflow: visible;
+  }
+  .rendered-doc .math-display {
+    display: block;
+    margin: 0.8em 0;
+    text-align: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .rendered-doc .math-display svg {
+    display: inline-block;
+    max-width: none;
+  }
+  .rendered-doc :is(.math-inline, .math-display).math-error {
+    color: var(--danger);
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+    border-radius: 4px;
+    padding: 0 4px;
+    cursor: help;
+  }
+  .rendered-doc .math-display.math-error {
+    text-align: left;
+    padding: 6px 10px;
+  }
+}
+
+/* The math autocomplete's preview (FR-MD-08) */
+.cm-tooltip.cm-completionInfo {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  color: var(--fg);
+  padding: 8px 10px;
+}
+.math-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 120px;
+  max-width: 320px;
+}
+.math-preview-pic {
+  min-height: 2em;
+  font-family: var(--font-mono);
+  color: var(--fg-muted);
+  text-align: center;
+  overflow: hidden;
+}
+.math-preview-pic.ready {
+  color: var(--fg);
+  font-size: 1.8em;
+}
+.math-preview-desc {
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+}
+
+/* The TeX math help panel (FR-MD-09): non-modal, on the right of the editor area. */
+#math-help {
+  flex: none;
+  width: 380px;
+  max-width: 45vw;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-sidebar);
+  border-left: 1px solid var(--border);
+}
+.math-help-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 4px 6px 2px 12px;
+}
+.math-help-title {
+  flex: 1;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.math-help-filter-row {
+  flex: none;
+  padding: 2px 8px 6px;
+}
+#math-help-filter {
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+#math-help-filter:focus {
+  outline: 1px solid var(--accent);
+  border-color: var(--accent);
+}
+#math-help-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 10px 16px;
+  outline: none;
+}
+.math-help-section h3 {
+  margin: 14px 2px 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.math-help-intro,
+.math-help-none {
+  margin: 0 2px 6px;
+  color: var(--fg-muted);
+}
+.math-help-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "source actions"
+    "pic pic"
+    "note note";
+  gap: 4px 8px;
+  margin: 6px 0;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.math-help-source {
+  grid-area: source;
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.math-help-pic {
+  grid-area: pic;
+  padding: 4px 0;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-height: 1.5em;
+  font-size: 15px;
+}
+.math-help-pic.math-error {
+  color: var(--danger);
+}
+.math-help-note {
+  grid-area: note;
+  color: var(--fg-muted);
+}
+.math-help-actions {
+  grid-area: actions;
+  display: flex;
+  gap: 4px;
+}
+.math-help-actions button {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-chrome);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.math-help-actions button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.math-help-actions button:disabled {
+  color: var(--fg-muted);
+  cursor: default;
+}
+@media print {
+  #math-help {
+    display: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------- S16 code-block extras */
+@layer render {
+/* Line numbers (FR-CODE-06): the gutter is the `pre`'s ::before, its numbers come from `data-n` (code.ts), so they are never
+   selected, found or copied. Only while <html> has `code-lineNumbers`, and not while code wraps (the numbers would not
+   line up). It sticks to the left edge while the code scrolls sideways. */
+:root.code-lineNumbers:not(.code-wrap) .rendered-doc .code-block pre[data-n] {
+  display: flex;
+}
+:root.code-lineNumbers:not(.code-wrap) .rendered-doc .code-block pre > code {
+  flex: 1 0 auto;
+  /* As a flex item the code is a block with its own line height: the gutter gets the same font size and line height,
+     about the pitch the lines have without numbers (1.45 of the pre's font). */
+  line-height: 1.65;
+}
+:root.code-lineNumbers:not(.code-wrap) .rendered-doc .code-block pre[data-n]::before {
+  content: attr(data-n) / "";
+  flex: none;
+  /* Sticky offsets count from inside the pre's padding: reach out over the left padding (14 px in the built-in styles) so
+     no code shows to the left of the numbers while scrolling. */
+  position: sticky;
+  left: -14px;
+  z-index: 1;
+  margin: 0 12px 0 -14px;
+  padding: 0 8px 0 14px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-code);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  line-height: 1.65;
+  text-align: right;
+  white-space: pre;
+  user-select: none;
+  -webkit-user-select: none;
+}
+}
+
+/* Copy button for inline code (FR-CODE-07): one button for the window, placed above the hovered span (inlineCopy.ts). */
+.inline-copy {
+  position: fixed;
+  z-index: 20;
+  font: 11px var(--font-body);
+  padding: 1px 7px;
+  color: var(--fg-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+.inline-copy:hover {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+.inline-copy.copied {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+@media print {
+  .inline-copy {
+    display: none !important;
+  }
+  .rendered-doc .code-block pre[data-n] {
+    display: block !important;
+  }
+  .rendered-doc .code-block pre[data-n]::before {
+    content: none !important;
+  }
 }

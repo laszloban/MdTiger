@@ -20,7 +20,15 @@ export type HostEvent =
   /** Another launch (single instance) asked to open a file. */
   | { type: "open"; path: string }
   /** A file was dropped on the window (one event per file). */
-  | { type: "drop"; path: string };
+  | { type: "drop"; path: string }
+  /** Another launch named a folder, or one was dropped on the window (S20). */
+  | { type: "folder"; path: string };
+
+/** An entry of a folder in the Files tree (S20): a folder or a Markdown file. */
+export interface DirEntry {
+  name: string;
+  dir: boolean;
+}
 
 /** A watched file changed or went away (S10). `mtime` is the file's modification time now (`changed` only). */
 export type FileEvent = { type: "changed"; path: string; mtime: number } | { type: "removed"; path: string };
@@ -38,6 +46,17 @@ export interface Host {
   readonly name: "tauri" | "browser";
   /** Files passed on the command line at startup. Same list on every call. */
   initialFiles(): Promise<string[]>;
+  /** The folder passed on the command line at startup, or null (S20). */
+  initialFolder(): Promise<string | null>;
+  /** The folders and Markdown files directly in a folder, without hidden ones, in no particular order (S20). Rejects with a
+   *  message string if the folder can't be read. */
+  listDir(path: string): Promise<DirEntry[]>;
+  /** Native Open folder dialog. Null if cancelled. */
+  pickFolder(): Promise<string | null>;
+  /** Watches exactly these folders for entries that appear, go away or are renamed (S20); an empty list stops it. */
+  watchDirs(paths: string[]): Promise<void>;
+  /** Registers a handler for changes in the watched folders; it gets the path of the folder as it was named. */
+  onDirEvent(handler: (path: string) => void): void;
   /** Rejects with a message string if the file can't be read. */
   readFile(path: string): Promise<FileData>;
   /** Atomic write; returns the new modification time. */
@@ -52,6 +71,12 @@ export interface Host {
   pickPdfPath(defaultName: string, dir: string | null): Promise<string | null>;
   /** Writes the shown page as a PDF with WebView2's PrintToPdf, using the print stylesheet (S11, FR-EXPORT-04). Rejects with a message. */
   exportPdf(path: string, options: PdfOptions): Promise<void>;
+  /** Opens the print dialog for the shown page. The margins count on macOS only; elsewhere the dialog has its own. Rejects with a message. */
+  print(marginsMm: number): Promise<void>;
+  /** Native Save dialog for an exported diagram (S14) or HTML file (S16): a filter for `ext`; `dir` as for `pickPdfPath`. Null if cancelled. */
+  pickExportPath(defaultName: string, ext: "svg" | "png" | "html", dir: string | null): Promise<string | null>;
+  /** Writes bytes to a file (atomic, like `writeFile`). Rejects with a message. */
+  writeBytes(path: string, bytes: Uint8Array): Promise<void>;
   /** Sets the native window title. */
   setTitle(title: string): void;
   /** True when the shell runs in test mode (MDTIGER_TEST=1). */
@@ -85,6 +110,14 @@ export interface Host {
   stateWrite(state: Record<string, unknown>): Promise<void>;
   /** The text on the clipboard (WebView2 would ask the user before a page may read it). */
   clipboardText(): Promise<string>;
+  /** The HTML on the clipboard, "" if there is none (S15, the context menu's Paste; Ctrl+V reads the paste event). */
+  clipboardHtml(): Promise<string>;
+  /** Saves the clipboard's image as `images/<stem>.<ext>` next to the document and resolves to that relative link; null
+   *  when the clipboard holds no image. Windows only: elsewhere always null (Ctrl+V pastes images there). */
+  clipboardSaveImage(docPath: string, stem: string): Promise<string | null>;
+  /** Saves image bytes (from a paste event) as `images/<stem>.<ext>` next to the document, never overwriting a file;
+   *  resolves to the relative link. Rejects with a message if the bytes are not an image or cannot be written. */
+  saveImage(docPath: string, bytes: Uint8Array, stem: string): Promise<string>;
   /** True in a debug build of the shell (Shift+right-click keeps the built-in menu there, for Inspect). */
   isDebugBuild(): Promise<boolean>;
   /** The folder of the log files. */
@@ -102,6 +135,8 @@ export interface Host {
   openUrl(url: string): Promise<void>;
   /** Opens a local file with its default application. */
   openPath(path: string): Promise<void>;
+  /** Shows a file in the system file manager with the file selected (S17, S11-02). */
+  revealPath(path: string): Promise<void>;
   /** Sets the native window (title bar) theme; null follows the system (FR-STYLE-01). */
   setWindowTheme(theme: "light" | "dark" | null): void;
   /** The folder of custom rendering styles (created if missing), for "Open styles folder" (FR-STYLE-04). */

@@ -18,6 +18,9 @@ export function resolveTheme(setting: ThemeSetting, osDark: boolean): Theme {
   return osDark ? "dark" : "light";
 }
 
+/** Sent on the window when printing ends (printing.ts `forceLightTheme`): the theme catches up with the system. */
+export const PRINT_DONE_EVENT = "mdtiger:printdone";
+
 export interface ThemeController {
   setting(): ThemeSetting;
   effective(): Theme;
@@ -36,6 +39,8 @@ export function mountTheme(
   root.dataset.theme = current;
 
   const apply = () => {
+    // While a printout is made, paper reports a light colour scheme: the theme follows once printing ends (#13).
+    if ("printing" in root.dataset) return;
     const next = resolveTheme(settings.get("theme"), query.matches);
     root.dataset.theme = next;
     if (next === current) return;
@@ -49,6 +54,7 @@ export function mountTheme(
 
   windowTheme();
   query.addEventListener("change", apply);
+  root.ownerDocument.defaultView?.addEventListener(PRINT_DONE_EVENT, apply);
   settings.onChange("theme", () => {
     apply();
     windowTheme();

@@ -51,6 +51,24 @@ export function fontStack(value: string, fallback: string): string {
   return v ? `${v}, ${fallback}` : fallback;
 }
 
+/** The CSS rules for what the user set in Settings (fonts, size, width) at `zoom` percent; the HTML export (S16) uses 100. */
+export function overrideRules(settings: Pick<SettingsStore, "get">, style: string, zoom: number): string[] {
+  const rules: string[] = [];
+  const body = userFont(settings.get("font.body"), DEFAULTS["font.body"]);
+  const mono = userFont(settings.get("font.mono"), DEFAULTS["font.mono"]);
+  if (body) rules.push(`.rendered { --font-body: ${fontStack(body, "sans-serif")} !important; font-family: var(--font-body) !important; }`);
+  if (mono) rules.push(`.rendered { --font-mono: ${fontStack(mono, "monospace")} !important; }`);
+  const size = settings.get("font.size");
+  const scale = STYLE_TEXT_SCALE[style] ?? 1;
+  if (size !== DEFAULTS["font.size"] || zoom !== DEFAULTS.zoom) {
+    rules.push(`.rendered { font-size: calc(${size}px * ${zoom / 100} * ${scale}) !important; }`);
+  }
+  const width = settings.get("content.width");
+  if (settings.get("content.widthMode") === "full") rules.push(`.rendered-doc, .cm-editor.lp-on .cm-content { max-width: none !important; }`);
+  else if (width !== DEFAULTS["content.width"] || zoom !== DEFAULTS.zoom) rules.push(`.rendered-doc { max-width: calc(${width}px * ${zoom / 100}) !important; }`);
+  return rules;
+}
+
 export interface Appearance {
   /** Built-in styles, then the custom files by name. Reads the styles folder. */
   styles(): Promise<StyleChoice[]>;
@@ -91,21 +109,7 @@ export function mountAppearance(
       el = document.createElement("style");
       el.id = OVERRIDES_ELEMENT_ID;
     }
-    const rules: string[] = [];
-    const body = userFont(settings.get("font.body"), DEFAULTS["font.body"]);
-    const mono = userFont(settings.get("font.mono"), DEFAULTS["font.mono"]);
-    if (body) rules.push(`.rendered { --font-body: ${fontStack(body, "sans-serif")} !important; font-family: var(--font-body) !important; }`);
-    if (mono) rules.push(`.rendered { --font-mono: ${fontStack(mono, "monospace")} !important; }`);
-    const size = settings.get("font.size");
-    const zoom = settings.get("zoom");
-    const scale = STYLE_TEXT_SCALE[root.dataset.style ?? "github"] ?? 1;
-    if (size !== DEFAULTS["font.size"] || zoom !== DEFAULTS.zoom) {
-      rules.push(`.rendered { font-size: calc(${size}px * ${zoom / 100} * ${scale}) !important; }`);
-    }
-    const width = settings.get("content.width");
-    if (settings.get("content.widthMode") === "full") rules.push(`.rendered-doc { max-width: none !important; }`);
-    else if (width !== DEFAULTS["content.width"] || zoom !== DEFAULTS.zoom) rules.push(`.rendered-doc { max-width: calc(${width}px * ${zoom / 100}) !important; }`);
-    el.textContent = rules.join("\n");
+    el.textContent = overrideRules(settings, root.dataset.style ?? "github", settings.get("zoom")).join("\n");
     document.head.append(el); // last, after the custom style
   };
   const refresh = () => {

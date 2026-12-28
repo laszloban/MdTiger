@@ -90,6 +90,30 @@ pub async fn export_pdf(window: tauri::WebviewWindow, path: String, options: Pdf
     }
 }
 
+/// Opens the system print dialog with the given margins; returns when it is open. macOS only: there `window.print` does
+/// nothing in a WKWebView, and Tauri's replacement prints without margins. Elsewhere the page calls `window.print` itself.
+#[tauri::command]
+pub async fn print_page(window: tauri::WebviewWindow, margins_mm: f64) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+        window
+            .with_webview(move |wv| {
+                let _ = tx.send(mac::print_dialog(&wv, margins_mm));
+            })
+            .map_err(|e| e.to_string())?;
+        tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(30)))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|_| "the print dialog did not open".to_string())?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (window, margins_mm);
+        Err("the page prints itself on this system".to_string())
+    }
+}
+
 fn describe_io(e: &std::io::Error) -> String {
     match e.kind() {
         std::io::ErrorKind::PermissionDenied => "the file is in use or the folder is not writable".to_string(),
@@ -178,6 +202,8 @@ mod mac {
 
     type Done = Sender<Result<(), String>>;
 
+    const POINTS_PER_INCH: f64 = 72.0;
+
     pub struct Ivars {
         tx: RefCell<Option<Done>>,
     }
@@ -200,9 +226,40 @@ mod mac {
         }
     );
 
+    /// The settings both kinds of printing share: the margins, and pages as wide as the paper.
+    fn set_layout(info: &NSPrintInfo, margins_mm: f64) {
+        let m = margin_inches(margins_mm) * POINTS_PER_INCH;
+        info.setTopMargin(m);
+        info.setBottomMargin(m);
+        info.setLeftMargin(m);
+        info.setRightMargin(m);
+        info.setHorizontalPagination(NSPrintingPaginationMode::Fit);
+        info.setVerticalPagination(NSPrintingPaginationMode::Automatic);
+        info.setHorizontallyCentered(false);
+        info.setVerticallyCentered(false);
+    }
+
+    /// The print dialog as a sheet of the window, with the user's own printer and paper.
+    pub fn print_dialog(wv: &tauri::webview::PlatformWebview, margins_mm: f64) -> Result<(), String> {
+        MainThreadMarker::new().ok_or("Printing must start on the main thread")?;
+        unsafe {
+            let webview: &WKWebView = &*(wv.inner() as *const WKWebView);
+            let window: &NSWindow = &*(wv.ns_window() as *const NSWindow);
+            let shared = NSPrintInfo::sharedPrintInfo();
+            let info: Retained<NSPrintInfo> = msg_send![&shared, copy];
+            set_layout(&info, margins_mm);
+            let op = webview.printOperationWithPrintInfo(&info);
+            // Without a frame the printed view has no size and the pages come out blank.
+            if let Some(view) = op.view() {
+                view.setFrame(webview.bounds());
+            }
+            op.runOperationModalForWindow_delegate_didRunSelector_contextInfo(window, None, None, std::ptr::null_mut());
+        }
+        Ok(())
+    }
+
     pub fn start_print(wv: &tauri::webview::PlatformWebview, path: &str, o: &PdfOptions, tx: Done) -> Result<(), String> {
         let mtm = MainThreadMarker::new().ok_or("PDF export must start on the main thread")?;
-        const POINTS_PER_INCH: f64 = 72.0;
         unsafe {
             let webview: &WKWebView = &*(wv.inner() as *const WKWebView);
             let window: &NSWindow = &*(wv.ns_window() as *const NSWindow);
@@ -213,15 +270,7 @@ mod mac {
             info.setPaperSize(NSSize::new(w * POINTS_PER_INCH, h * POINTS_PER_INCH));
             // Set after the paper size: landscape swaps its width and height.
             info.setOrientation(if o.orientation == "landscape" { NSPaperOrientation::Landscape } else { NSPaperOrientation::Portrait });
-            let m = margin_inches(o.margins_mm) * POINTS_PER_INCH;
-            info.setTopMargin(m);
-            info.setBottomMargin(m);
-            info.setLeftMargin(m);
-            info.setRightMargin(m);
-            info.setHorizontalPagination(NSPrintingPaginationMode::Fit);
-            info.setVerticalPagination(NSPrintingPaginationMode::Automatic);
-            info.setHorizontallyCentered(false);
-            info.setVerticallyCentered(false);
+            set_layout(&info, o.margins_mm);
             info.setJobDisposition(NSPrintSaveJob);
             let url = NSURL::fileURLWithPath(&NSString::from_str(path));
             let dict = info.dictionary();

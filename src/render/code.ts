@@ -152,10 +152,18 @@ export function blockCode(block: HTMLElement): string {
 
 // ------------------------------------------------------------ chrome
 
-/** Adds the language label and the copy button to a `.code-block`. Idempotent. */
+/** Adds the language label, the copy button and the line-number gutter to a `.code-block`. Idempotent. */
 export function addChrome(block: HTMLElement): void {
   if (block.dataset.chrome) return;
   block.dataset.chrome = "1";
+  // Line numbers (FR-CODE-06): the numbers are the `pre`'s generated content (CSS `attr(data-n)`), so they are never
+  // selected, found or copied. Shown only while <html> has the class `code-lineNumbers`.
+  const pre = block.querySelector("pre");
+  if (pre)
+    pre.dataset.n = blockCode(block)
+      .split("\n")
+      .map((_, i) => i + 1)
+      .join("\n");
   const chrome = document.createElement("div");
   chrome.className = "code-chrome";
   const btn = document.createElement("button");

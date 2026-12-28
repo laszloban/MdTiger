@@ -25,7 +25,8 @@ const GROUPS = {
   view: "View",
   mode: "Modes",
   nav: "Navigation",
-  outline: "Outline",
+  outline: "Side panel",
+  files: "Side panel",
   app: "Application",
 };
 

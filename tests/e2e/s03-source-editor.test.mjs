@@ -224,16 +224,12 @@ describe("S03 source editor", () => {
     assert.ok(!clip.formats.some((x) => /html|rich/i.test(x)), `formats: ${clip.formats}`);
   });
 
-  it("8. experimental.livePreview shows a heading without its # when the cursor is elsewhere", async () => {
+  it("8. the live-preview groundwork (now the Live mode, S18) shows a heading without its # when the cursor is elsewhere", async () => {
     const f = tmpDoc("live.md", "# Heading\n\nbody text\n");
     const app = await start({ files: [f] });
-    // Off by default: the # is in the line.
+    // Source mode: the # is in the line.
     assert.match(await app.eval(`document.querySelector('.cm-line').textContent`), /^# Heading/);
-    await app.eval(`window.__mdtiger.settings.set('experimental.livePreview', true); window.__mdtiger.settings.flush()`);
-    await app.eval(`location.reload()`);
-    await sleep(500);
-    await app.connect();
-    await app.waitFor(`window.__mdtiger && window.__mdtiger.docs.length === 1`);
+    await app.eval(`window.__mdtiger.workspace.setMode(window.__mdtiger.workspace.active, 'live')`);
     await select(app, "# Heading\n\nbody".length);
     await app.waitFor(`document.querySelector('.cm-line')?.textContent === 'Heading'`);
     assert.equal(await app.eval(`document.querySelector('.cm-line').classList.contains('lp-h1')`), true);

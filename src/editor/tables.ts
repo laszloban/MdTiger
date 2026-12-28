@@ -101,14 +101,32 @@ function delimiterCell(width: number, align: Align): string {
 /** Canonical lines for a table given as its source lines (header, delimiter
  *  row, body rows). Null if the second line is not a delimiter row. */
 export function standardizeLines(lines: string[]): string[] | null {
+  const g = parseGrid(lines);
+  return g ? formatGrid(g.rows, g.aligns) : null;
+}
+
+/** A parsed table: the header row and the body rows (all `aligns.length` cells wide), and the column alignments. */
+export interface TableGrid {
+  rows: string[][];
+  aligns: Align[];
+}
+
+/** Parses a table's source lines into a rectangular grid; null if the second line is not a delimiter row. */
+export function parseGrid(lines: string[]): TableGrid | null {
   if (lines.length < 2) return null;
-  const header = splitRow(lines[0]);
   const delim = splitRow(lines[1]);
   if (!delim.length || !delim.every((c) => /^:?-+:?$/.test(c))) return null;
-  const rows = [header, ...lines.slice(2).map(splitRow)];
+  const rows = [splitRow(lines[0]), ...lines.slice(2).map(splitRow)];
   const cols = Math.max(delim.length, ...rows.map((r) => r.length));
-  const aligns: Align[] = Array.from({ length: cols }, (_, i) => (i < delim.length ? alignOf(delim[i]) : "none"));
-  const grid = rows.map((r) => Array.from({ length: cols }, (_, i) => r[i] ?? ""));
+  return {
+    aligns: Array.from({ length: cols }, (_, i) => (i < delim.length ? alignOf(delim[i]) : "none")),
+    rows: rows.map((r) => Array.from({ length: cols }, (_, i) => r[i] ?? "")),
+  };
+}
+
+/** The canonical lines of a grid: header, delimiter row, body rows (FR-TABLE-02). `grid[0]` is the header. */
+export function formatGrid(grid: string[][], aligns: Align[]): string[] {
+  const cols = aligns.length;
   const widths = Array.from({ length: cols }, (_, c) => Math.max(MIN_WIDTH, ...grid.map((r) => displayWidth(r[c]))));
   const fmt = (cells: string[]) => "| " + cells.join(" | ") + " |";
   return [

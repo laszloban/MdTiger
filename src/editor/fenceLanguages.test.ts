@@ -53,7 +53,7 @@ describe("the language list", () => {
 
   it("every entry inserts a tag the highlighter resolves to that very language", () => {
     for (const l of fenceLanguages()) {
-      if (l.tag === "mermaid") continue;
+      if (l.tag === "mermaid" || l.tag === "math") continue; // drawn by the app, no highlighter
       expect(languageFor(l.tag)?.name, l.tag).toBe(l.name);
     }
   });
@@ -71,6 +71,13 @@ describe("the language list", () => {
     expect(tags("yml")).toContain("yaml");
     expect(tags("jav")[0]).toBe("java");
     expect(tags("zzzqq")).toEqual([]);
+  });
+
+  it("has math, also when TeX or LaTeX is typed (#14)", () => {
+    expect(tags("math")[0]).toBe("math");
+    expect(tags("mathtex")).toContain("math");
+    expect(tags("latex")).toContain("math");
+    expect(isKnownLanguage("math")).toBe(true);
   });
 
   it("has mermaid", () => {

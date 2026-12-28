@@ -9,7 +9,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ID = "MdTiger.MdTiger";
@@ -67,7 +67,7 @@ export function manifests({ version, sha256, date }) {
   };
 }
 
-if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, "/")}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const version = process.argv[2];
   if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) {
     console.error("usage: node tools/winget-manifest.mjs <version> [sha256]");

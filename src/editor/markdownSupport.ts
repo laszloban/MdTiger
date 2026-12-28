@@ -3,11 +3,13 @@
 // (S04) both read it, so they always parse the same way.
 
 import { deleteMarkupBackward, insertNewlineContinueMarkupCommand, markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { Prec, type Extension } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 import { styleTags, tags as t } from "@lezer/highlight";
 import type { BlockContext, Line, MarkdownConfig, MarkdownExtension } from "@lezer/markdown";
+import { MathExtension, mathTag } from "./mathSyntax";
 
 /**
  * YAML front matter (FR-MD-03): `---` on the very first line up to the next
@@ -101,7 +103,10 @@ export const Footnotes: MarkdownConfig = {
 };
 
 /** Extra Lezer Markdown extensions (GFM itself comes with `markdownLanguage`). */
-export const lezerMarkdownExtensions: MarkdownExtension[] = [FrontMatter, Footnotes];
+export const lezerMarkdownExtensions: MarkdownExtension[] = [FrontMatter, Footnotes, MathExtension];
+
+/** Source mode shows the extent of a formula with a faint colour (S13). */
+const mathHighlight = HighlightStyle.define([{ tag: mathTag, class: "tok-math" }]);
 
 /** The Markdown language with nested code-language parsers that load lazily:
  *  a language's parser is fetched when a fenced block of that language is
@@ -114,6 +119,7 @@ export function markdownSupport(): Extension {
       extensions: lezerMarkdownExtensions,
       addKeymap: false,
     }),
+    syntaxHighlighting(mathHighlight),
     // Enter continues a list, Enter on an empty item ends it, Backspace at a
     // marker removes it. `nonTightLists: false`: without it, Enter on the empty
     // second item of a two-item list makes the list loose instead of ending it.

@@ -8,6 +8,7 @@ import { languages } from "@codemirror/language-data";
 import { type EditorState, type Extension, Prec } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { fuzzyBest } from "../core/fuzzy";
+import { mathCompletionSource } from "./mathCompletion";
 
 // ------------------------------------------------------------ resolving a tag
 
@@ -40,9 +41,10 @@ export function languageFor(lang: string): LanguageDescription | null {
   );
 }
 
-/** `mermaid` is drawn by the app itself, so it is known without a language parser. */
+/** `mermaid` and `math` (TeX, S13) are drawn by the app itself, so they are known without a language parser. */
+const APP_DRAWN = new Set(["mermaid", "math"]);
 export function isKnownLanguage(tag: string): boolean {
-  return tag.toLowerCase() === "mermaid" || languageFor(tag) !== null;
+  return APP_DRAWN.has(tag.toLowerCase()) || languageFor(tag) !== null;
 }
 
 // ------------------------------------------------------------ the list
@@ -89,6 +91,8 @@ export function fenceLanguages(): readonly FenceLanguage[] {
     return { tag, name: d.name, aliases, search: [tag, d.name, ...aliases] };
   });
   list.push({ tag: "mermaid", name: "Mermaid", aliases: [], search: ["mermaid", "Mermaid"] });
+  // A ```math block is TeX math drawn with MathJax (S13, #14); "tex" and "latex" are found too, but they insert `math`.
+  list.push({ tag: "math", name: "Math (TeX)", aliases: [], search: ["math", "Math (TeX)", "tex", "latex", "mathtex"] });
   list.sort((a, b) => a.tag.localeCompare(b.tag));
   return list;
 }
@@ -198,7 +202,8 @@ const unknownLanguagePlugin = ViewPlugin.fromClass(
 /** The list (opens by typing after an opening fence, Ctrl+Space reopens it, Enter or Tab accepts) and the marker for unknown tags. */
 export function fenceLanguageSupport(): Extension {
   return [
-    autocompletion({ override: [fenceCompletionSource], icons: false, maxRenderedOptions: 60 }),
+    // The TeX commands inside math share the one list (S13, FR-MD-08).
+    autocompletion({ override: [fenceCompletionSource, mathCompletionSource], icons: false, maxRenderedOptions: 60 }),
     // Tab accepts too; with no list open it falls through to the list indent keys.
     Prec.highest(keymap.of([{ key: "Tab", run: acceptCompletion }])),
     unknownLanguagePlugin,

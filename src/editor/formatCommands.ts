@@ -26,6 +26,8 @@ import {
 } from "./formatting";
 import { showFenceLanguages } from "./fenceLanguages";
 import { insertTable, standardizeAllTables, standardizeTableAt } from "./tables";
+import { inTable } from "./tables";
+import type { TableEdit } from "./tableEdit";
 
 export interface FormatDef {
   id: string;
@@ -33,6 +35,23 @@ export interface FormatDef {
   shortcut?: string;
   run: (state: EditorState, memory?: TaskMemory) => TransactionSpec | null;
 }
+
+/** The structural table edits (FR-TABLE-04, S17): `table.<edit>` and its label. The edits load on first use (tableEdit.ts),
+ *  so the startup bundle keeps only this list. No default shortcuts: the user can bind them. */
+export const TABLE_EDITS: readonly [TableEdit, string][] = [
+  ["rowAbove", "Insert row above"],
+  ["rowBelow", "Insert row below"],
+  ["deleteRow", "Delete row"],
+  ["colLeft", "Insert column left"],
+  ["colRight", "Insert column right"],
+  ["deleteCol", "Delete column"],
+  ["moveColLeft", "Move column left"],
+  ["moveColRight", "Move column right"],
+  ["alignLeft", "Align column left"],
+  ["alignCenter", "Align column center"],
+  ["alignRight", "Align column right"],
+  ["alignNone", "Remove column alignment"],
+];
 
 export const FORMAT_COMMANDS: readonly FormatDef[] = [
   { id: "format.bold", label: "Bold", shortcut: "Mod-b", run: toggleBold },
@@ -87,6 +106,18 @@ export function registerFormatCommands(registry: CommandRegistry, host: FormatHo
           const v = host.view();
           if (v) showFenceLanguages(v);
         }
+      },
+    });
+  }
+  for (const [edit, label] of TABLE_EDITS) {
+    const id = `table.${edit}`;
+    registry.register({
+      id,
+      label,
+      enabled: () => host.enabled(id) && !!host.view() && inTable(host.view()!.state),
+      run: async () => {
+        const { editTable } = await import("./tableEdit");
+        applyFormat(host, (s) => editTable(s, edit));
       },
     });
   }

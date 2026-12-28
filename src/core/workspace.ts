@@ -8,7 +8,7 @@ import type { FileData, Host } from "../host/host";
 import { foldsChanged } from "../editor/folding";
 import { ctrlClickLinks } from "../editor/linkClick";
 import { RenderedView } from "../render/view";
-import { Doc, detectLineSeparator, type LineSeparator, type Mode } from "./doc";
+import { Doc, detectLineSeparator, isMode, type LineSeparator, type Mode } from "./doc";
 import {
   clearDraft,
   decideDraft,
@@ -51,6 +51,8 @@ export interface WorkspaceDeps {
   persistSession?(session: Session): void;
   /** A file was opened by the user or saved under a new name: it goes on the recent list (FR-FILE-07). */
   recentFile?(path: string): void;
+  /** The user opened this file, also when its tab was open (and active) already. Unlike `recentFile`, not for a save. */
+  fileOpened?(path: string): void;
   /** The user chose a view mode for a tab: the "last used mode" (FR-APP-04). */
   modeChosen?(mode: Mode): void;
   /** Called for every new tab, after its views exist: gives the rendered view its interactive side (S05). */
@@ -297,7 +299,7 @@ export class Workspace {
     const tabs = s.tabs.filter((t): t is typeof t & { path: string } => !!t.path);
     const apply = (doc: Doc | null, t: (typeof tabs)[number]) => {
       if (!doc) return;
-      if (t.mode === "rendered" || t.mode === "source" || t.mode === "split") doc.mode = t.mode;
+      if (isMode(t.mode)) doc.mode = t.mode;
       if (Array.isArray(t.fold)) for (const k of t.fold) if (typeof k === "string") doc.fold.outline.add(k);
     };
     const first = tabs.find((t) => t.id === s.active) ?? tabs[tabs.length - 1];
@@ -339,7 +341,7 @@ export class Workspace {
       if (t.path) await this.open(t.path, { activate: false, id: t.id, quiet: true });
       else this.newDoc(t.id, await readDraft(this.d.drafts, draftKey(null, t.id)));
       const doc = this.docs.find((x) => x.id === t.id);
-      if (doc && (t.mode === "rendered" || t.mode === "source" || t.mode === "split")) doc.mode = t.mode;
+      if (doc && isMode(t.mode)) doc.mode = t.mode;
       if (doc && Array.isArray(t.fold)) for (const k of t.fold) if (typeof k === "string") doc.fold.outline.add(k);
     }
     const active = this.docs.find((x) => x.id === s.active) ?? this.docs[this.docs.length - 1];
@@ -356,7 +358,10 @@ export class Workspace {
     const existing = this.findByPath(path);
     if (existing) {
       if (opts.activate !== false) this.activate(existing.id);
-      if (!opts.quiet) this.d.recentFile?.(path);
+      if (!opts.quiet) {
+        this.d.recentFile?.(path);
+        this.d.fileOpened?.(existing.path ?? path);
+      }
       return existing;
     }
     let data;
@@ -412,6 +417,7 @@ export class Workspace {
     if (!opts.quiet) {
       log.info(`opened ${path}`);
       this.d.recentFile?.(path);
+      this.d.fileOpened?.(path);
     }
     return doc;
   }

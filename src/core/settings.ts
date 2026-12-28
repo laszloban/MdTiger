@@ -7,20 +7,28 @@ import type { Host } from "../host/host";
 import { log } from "./log";
 
 export type ThemeSetting = "system" | "light" | "dark";
-export type ModeSetting = "rendered" | "source" | "split";
+export type ModeSetting = "rendered" | "source" | "split" | "live";
 /** `last` opens new tabs in the mode used most recently. */
 export type DefaultModeSetting = ModeSetting | "last";
 export type WidthModeSetting = "fixed" | "tables" | "full";
+/** Autosave (FR-FILE-09, S17): off, after a pause in typing, or when leaving the tab or the window. */
+export type AutosaveSetting = "off" | "delay" | "focus";
 
 /** The mode a new, empty document (Ctrl+N) opens in: you can't type in Rendered, so it becomes Split. */
 export function modeForNewDoc(defaultMode: ModeSetting): ModeSetting {
   return defaultMode === "rendered" ? "split" : defaultMode;
 }
 
+/** The tabs of the side panel (S20). */
+export type PanelTab = "outline" | "files";
+
 export interface Settings {
   theme: ThemeSetting;
+  /** The side panel is shown (its name is from before the panel had tabs, like the width's). */
   "outline.visible": boolean;
   "outline.width": number;
+  /** The tab of the side panel chosen last (S20). */
+  "panel.tab": PanelTab;
   /** The mode new tabs open in; `last` = the mode last chosen (kept in the app state). */
   defaultMode: DefaultModeSetting;
   /** Share of the width the source gets in Split mode (0.15 to 0.85). */
@@ -29,6 +37,8 @@ export interface Settings {
   "editor.lineNumbers": boolean;
   /** Wrap long lines in code blocks of the rendered view instead of scrolling them (FR-CODE-05). */
   "code.wrap": boolean;
+  /** Line numbers in code blocks of the rendered view (FR-CODE-06, S16). */
+  "code.lineNumbers": boolean;
   /** Rendering style: "github", "document", "compact" or "custom:<file name without .css>" (FR-STYLE-03/04). */
   style: string;
   /** Body font family of the rendered view; empty means the default. */
@@ -55,18 +65,24 @@ export interface Settings {
   "pdf.pageSize": "A4" | "Letter";
   "pdf.margins": number;
   "pdf.orientation": "portrait" | "landscape";
-  /** Experimental live preview in the source editor (needs a reload; no UI). */
-  "experimental.livePreview": boolean;
+  /** Autosave of saved documents (FR-FILE-09, S17). */
+  autosave: AutosaveSetting;
+  /** Seconds after the last change before `autosave: "delay"` saves (1 to 600). */
+  "autosave.delay": number;
+  /** Spell checking in the source editor, with the platform's dictionaries (FR-EDIT-09, S17). */
+  "editor.spellcheck": boolean;
 }
 
 export const DEFAULTS: Readonly<Settings> = {
   theme: "system",
   "outline.visible": true,
   "outline.width": 260,
+  "panel.tab": "outline",
   defaultMode: "rendered",
   "split.ratio": 0.5,
   "editor.lineNumbers": false,
   "code.wrap": false,
+  "code.lineNumbers": false,
   style: "github",
   "font.body": "Segoe UI",
   "font.mono": "Cascadia Mono, Consolas",
@@ -81,11 +97,13 @@ export const DEFAULTS: Readonly<Settings> = {
   "pdf.pageSize": "A4",
   "pdf.margins": 15,
   "pdf.orientation": "portrait",
-  "experimental.livePreview": false,
+  autosave: "off",
+  "autosave.delay": 5,
+  "editor.spellcheck": false,
 };
 
 const THEMES: readonly string[] = ["system", "light", "dark"];
-const MODES: readonly string[] = ["rendered", "source", "split", "last"];
+const MODES: readonly string[] = ["rendered", "source", "split", "live", "last"];
 const WIDTH_MODES: readonly string[] = ["fixed", "tables", "full"];
 export const ZOOM_MIN = 50;
 export const ZOOM_MAX = 300;
@@ -105,6 +123,9 @@ function valid(key: keyof Settings, value: unknown): boolean {
   if (key === "pdf.pageSize") return value === "A4" || value === "Letter";
   if (key === "pdf.orientation") return value === "portrait" || value === "landscape";
   if (key === "pdf.margins") return inRange(value, 0, 50);
+  if (key === "autosave") return value === "off" || value === "delay" || value === "focus";
+  if (key === "autosave.delay") return inRange(value, 1, 600);
+  if (key === "panel.tab") return value === "outline" || value === "files";
   if (key === "style") return typeof value === "string" && value.length > 0;
   if (key === "split.ratio") return typeof value === "number" && value >= 0.15 && value <= 0.85;
   if (key === "outline.width") return typeof value === "number" && Number.isFinite(value) && value > 0;

@@ -8,8 +8,26 @@ import type { RenderedView } from "../render/view";
 import { TaskMemory } from "../render/tasks";
 import { fileName } from "./paths";
 
-/** How a tab shows its document (FR-EDIT-05). */
-export type Mode = "rendered" | "source" | "split";
+/** How a tab shows its document (FR-EDIT-05). Live (S18, FR-EDIT-04) is the source editor drawn rendered in place. */
+export type Mode = "rendered" | "source" | "split" | "live";
+
+/** Every mode, in the order of the mode switch. */
+export const MODES: readonly Mode[] = ["rendered", "source", "split", "live"];
+
+/** Whether a value read from a file is a mode. */
+export function isMode(v: unknown): v is Mode {
+  return typeof v === "string" && (MODES as readonly string[]).includes(v);
+}
+
+/** Whether the rendered pane is shown in this mode (Rendered and Split). */
+export function showsRendered(mode: Mode | null | undefined): boolean {
+  return mode === "rendered" || mode === "split";
+}
+
+/** Whether the source editor is shown in this mode (Source, Split and Live). */
+export function showsEditor(mode: Mode | null | undefined): boolean {
+  return !!mode && mode !== "rendered";
+}
 
 export type LineSeparator = "\n" | "\r\n";
 

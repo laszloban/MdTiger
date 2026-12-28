@@ -1,9 +1,9 @@
-// The mode switch (FR-EDIT-05): a segmented control with Rendered, Source and
-// Split. Exactly one button is pressed (aria-pressed="true", accent
+// The mode switch (FR-EDIT-05): a segmented control with Rendered, Source,
+// Split and Live (S18). Exactly one button is pressed (aria-pressed="true", accent
 // background); `sync` is the only thing that changes that, so it cannot drift
 // from the real mode.
 
-import { BookOpen, Code, Columns2, createElement, type IconNode } from "lucide";
+import { BookOpen, Code, Columns2, createElement, type IconNode, PenLine } from "lucide";
 import type { Mode } from "../core/doc";
 import { shortcutTitle } from "./shortcutTitles";
 
@@ -18,6 +18,7 @@ export const MODE_INFO: readonly ModeInfo[] = [
   { mode: "rendered", label: "Rendered", icon: BookOpen, command: "view.rendered" },
   { mode: "source", label: "Source", icon: Code, command: "view.source" },
   { mode: "split", label: "Split", icon: Columns2, command: "view.split" },
+  { mode: "live", label: "Live", icon: PenLine, command: "view.live" },
 ];
 
 export interface ModeSwitch {

@@ -1,16 +1,15 @@
 // The outline sidebar (FR-NAV-01 to -08, -10): a foldable tree of the active
 // document's headings, exactly as written. It jumps, follows the scroll
-// position, keeps its fold state across edits, can be filtered, resized and
-// hidden.
+// position, keeps its fold state across edits and can be filtered. It is one
+// of the two tabs of the side panel (ui/sidePanel.ts).
 //
 // Cost control (NFR-02): the tree is rebuilt 150 ms after the last edit, and
 // only when the heading texts really changed (otherwise just the offsets are
 // refreshed); the rows are a windowed list (a 2 MB document has 10,000
 // headings), so the DOM holds only the rows in view.
 
-import { shortcutTitle } from "../ui/shortcutTitles";
 import type { Text } from "@codemirror/state";
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, createElement, PanelLeft } from "lucide";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, createElement } from "lucide";
 import type { Doc } from "../core/doc";
 import type { SettingsStore } from "../core/settings";
 import type { Workspace } from "../core/workspace";
@@ -31,7 +30,6 @@ import {
 } from "./headings";
 
 export const OUTLINE_DEBOUNCE_MS = 150;
-export const MIN_WIDTH = 160;
 const ROW_H = 24;
 const BUFFER = 8;
 
@@ -49,23 +47,16 @@ export interface OutlineHandle {
   refresh(reset?: boolean): void;
   /** The number of rebuilds that changed the rows, and of cheap offset-only refreshes (tests). */
   stats: { rebuilds: number; offsetOnly: number };
-  /** Shows or hides the sidebar. */
-  toggle(): void;
 }
 
 function icon(node: Parameters<typeof createElement>[0], size = 16): SVGElement {
   return createElement(node, { width: size, height: size });
 }
 
-export function mountOutline(layout: Layout, ws: Workspace, settings: SettingsStore, panes: Panes): OutlineHandle {
-  const root = layout.outline;
-
+export function mountOutline(root: HTMLElement, layout: Layout, ws: Workspace, settings: SettingsStore, panes: Panes): OutlineHandle {
   // ---- DOM
   const head = document.createElement("div");
   head.className = "outline-head";
-  const title = document.createElement("span");
-  title.className = "outline-title";
-  title.textContent = "Outline";
   const button = (id: string, label: string, svg: SVGElement) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -87,17 +78,14 @@ export function mountOutline(layout: Layout, ws: Workspace, settings: SettingsSt
   levelSel.append(ph);
   for (let i = 1; i <= 6; i++) levelSel.append(new Option(`H${i}`, String(i)));
   levelSel.value = "";
-  head.append(title, collapseBtn, expandBtn, levelSel);
 
-  const filterRow = document.createElement("div");
-  filterRow.className = "outline-filter-row";
   const filter = document.createElement("input");
   filter.id = "outline-filter";
   filter.type = "search";
   filter.placeholder = "Filter headings";
   filter.setAttribute("aria-label", "Filter headings");
   filter.spellcheck = false;
-  filterRow.append(filter);
+  head.append(filter, collapseBtn, expandBtn, levelSel);
 
   const tree = document.createElement("div");
   tree.id = "outline-tree";
@@ -113,24 +101,7 @@ export function mountOutline(layout: Layout, ws: Workspace, settings: SettingsSt
   empty.id = "outline-empty";
   empty.textContent = "No headings";
 
-  root.replaceChildren(head, filterRow, tree, empty);
-
-  const resizer = document.createElement("div");
-  resizer.id = "outline-resizer";
-  resizer.setAttribute("role", "separator");
-  resizer.setAttribute("aria-orientation", "vertical");
-  root.after(resizer);
-
-  const toggleBtn = document.createElement("button");
-  toggleBtn.type = "button";
-  toggleBtn.id = "outline-toggle";
-  toggleBtn.className = "icon-button";
-  shortcutTitle(toggleBtn, "Outline", "outline.toggle");
-  toggleBtn.setAttribute("aria-label", "Outline");
-  toggleBtn.append(icon(PanelLeft, 18));
-  const menuWrap = layout.toolbar.querySelector("#app-menu-button")?.parentElement;
-  if (menuWrap) menuWrap.after(toggleBtn);
-  else layout.toolbar.prepend(toggleBtn);
+  root.replaceChildren(head, tree, empty);
 
   // ---- state
   const models = new WeakMap<Doc, Model>();
@@ -143,7 +114,7 @@ export function mountOutline(layout: Layout, ws: Workspace, settings: SettingsSt
   let rebuildTimer: ReturnType<typeof setTimeout> | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const visible = () => settings.get("outline.visible");
+  const visible = () => settings.get("outline.visible") && settings.get("panel.tab") === "outline";
   const modelOf = (d: Doc | null): Model | null => (d ? (models.get(d) ?? null) : null);
 
   // ---- model
@@ -458,38 +429,14 @@ export function mountOutline(layout: Layout, ws: Workspace, settings: SettingsSt
     }
   });
 
-  // ---- visibility and width (FR-NAV-07)
+  // ---- visibility (FR-NAV-07): the side panel shows and hides the pane before this runs
   const syncVisible = () => {
-    const v = visible();
-    toggleBtn.setAttribute("aria-pressed", String(v));
-    toggleBtn.classList.toggle("active", v);
-    resizer.hidden = !v;
-    if (v) refresh();
+    if (!visible()) return;
+    refresh();
+    paint();
   };
-  toggleBtn.addEventListener("click", () => toggle());
-  function toggle(): void {
-    settings.set("outline.visible", !visible());
-  }
   settings.onChange("outline.visible", syncVisible);
-
-  resizer.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    resizer.setPointerCapture(e.pointerId);
-    resizer.classList.add("dragging");
-    const left = root.getBoundingClientRect().left;
-    const clamp = (x: number) => Math.round(Math.min(window.innerWidth * 0.5, Math.max(MIN_WIDTH, x - left)));
-    const move = (ev: PointerEvent) => layout.root.style.setProperty("--outline-width", `${clamp(ev.clientX)}px`);
-    const up = (ev: PointerEvent) => {
-      resizer.removeEventListener("pointermove", move);
-      resizer.removeEventListener("pointerup", up);
-      resizer.removeEventListener("pointercancel", up);
-      resizer.classList.remove("dragging");
-      settings.set("outline.width", clamp(ev.clientX));
-    };
-    resizer.addEventListener("pointermove", move);
-    resizer.addEventListener("pointerup", up);
-    resizer.addEventListener("pointercancel", up);
-  });
+  settings.onChange("panel.tab", syncVisible);
 
   // ---- following the workspace
   ws.onChange(() => {
@@ -518,6 +465,5 @@ export function mountOutline(layout: Layout, ws: Workspace, settings: SettingsSt
     rowTexts: () => rows.map((r) => r.node.h.text),
     refresh,
     stats,
-    toggle,
   };
 }

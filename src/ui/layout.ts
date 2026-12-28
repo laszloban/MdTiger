@@ -1,5 +1,5 @@
 // App layout skeleton. Regions, top to bottom: toolbar, tab strip, a row with
-// the outline sidebar and the content area, status bar. A banner slot sits
+// the side panel and the content area, status bar. A banner slot sits
 // above the content. Later steps fill the regions; this module only builds
 // them and keeps the sidebar in sync with the settings.
 
@@ -10,6 +10,7 @@ export interface Layout {
   root: HTMLElement;
   toolbar: HTMLElement;
   tabs: HTMLElement;
+  /** The side panel: ui/sidePanel.ts fills it with the outline and the files (S20). */
   outline: HTMLElement;
   banner: HTMLElement;
   /** Holds the find bar and the go-to-line bar, above the editor. */
@@ -44,10 +45,7 @@ export function buildLayout(host: HTMLElement, settings: Pick<SettingsStore, "ge
 
   const main = el("div", "main");
   const outline = el("aside", "outline");
-  outline.setAttribute("aria-label", "Outline");
-  const outlineTitle = el("div", undefined, "outline-title");
-  outlineTitle.textContent = "Outline";
-  outline.append(outlineTitle);
+  outline.setAttribute("aria-label", "Side panel");
 
   const column = el("div", "column");
   const banner = el("div", "banner");
